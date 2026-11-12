@@ -1,0 +1,117 @@
+diff -ruN a/Preprocessor.h b/Preprocessor.h
+--- a/Preprocessor.h
++++ b/Preprocessor.h
+@@ -41,7 +41,7 @@
+ #define UNITY_TRAMPOLINE_IN_USE 1
+ 
+ // #define PLATFORM_* values are set by Build Program when Xcode project is generated (including "append") according to the selected platform.
+-#define PLATFORM_IOS    0
++#define PLATFORM_IOS    1
+ #define PLATFORM_OSX    0
+ #define PLATFORM_TVOS   0
+ #define PLATFORM_VISIONOS 0
+@@ -199,7 +199,7 @@
+ 
+ #define UNITY_USES_REMOTE_NOTIFICATIONS 0
+ #define UNITY_USES_WEBCAM 0
+-#define UNITY_USES_MICROPHONE 0
++#define UNITY_USES_MICROPHONE 1
+ #define UNITY_USES_REPLAY_KIT 0
+ #define UNITY_USES_LOCATION 0
+ #define UNITY_USES_GLES 0
+diff -ruN a/UI/Keyboard.mm b/UI/Keyboard.mm
+--- a/UI/Keyboard.mm
++++ b/UI/Keyboard.mm
+@@ -1,4 +1,5 @@
+ #include "Keyboard.h"
++extern "C" UIView* ShimKeyboardHostView();   // ios-shim: src/external_display.mm
+ #include "DisplayManager.h"
+ #include "UnityAppController.h"
+ #include "UnityForwardDecls.h"
+@@ -648,12 +649,22 @@
+     {
+         editView.hidden = YES;
+ 
+-        UIView* unityView = UnityGetGLView();
++        UIView* unityView = ShimKeyboardHostView();   // ios-shim: the iPhone's view while the game is on an external display
+         [unityView addSubview: editView];
+ #if PLATFORM_IOS
+         [unityView addSubview: viewToolbar];
+ #endif
+-        [inputView becomeFirstResponder];
++        BOOL ok = [inputView becomeFirstResponder];
++        // ios-shim: the first show after creating the keyboard can run before the field is in a
++        // window; retry shortly instead of leaving the field without a keyboard
++        if (!ok)
++            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 150 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
++                if (self->_status == Visible && !self->inputView.isFirstResponder)
++                {
++                    if (!self->editView.superview) [ShimKeyboardHostView() addSubview: self->editView];
++                    [self->inputView becomeFirstResponder];
++                }
++            });
+ 
+ 
+ #if PLATFORM_TVOS
+diff -ruN a/UI/UnityView+Keyboard.mm b/UI/UnityView+Keyboard.mm
+--- a/UI/UnityView+Keyboard.mm
++++ b/UI/UnityView+Keyboard.mm
+@@ -95,6 +95,8 @@
+ 
+ - (NSArray*)keyCommands
+ {
++    // ios-shim: hardware keys are fed from UIPress/GCKeyboard (src/input_shim.mm) with real key-up events
++    return nil;
+     //keyCommands take control of buttons over UITextView, that's why need to return nil if text input field is active or we have an external keyboard attached AND a first responder
+     if ([[KeyboardDelegate Instance] status] == Visible || ([[KeyboardDelegate Instance] hasExternalKeyboard] && [self hasFirstResponderInHeirachy: UnityGetGLView()]))
+         return nil;
+diff -ruN a/Unity/Filesystem.mm b/Unity/Filesystem.mm
+--- a/Unity/Filesystem.mm
++++ b/Unity/Filesystem.mm
+@@ -14,7 +14,15 @@
+     static const char* dir = NULL;
+     if (dir == NULL)
+     {
+-        if (bundleIdWithData == nil)
++        // ios-shim: prefer Documents/Data when present, so the 3.5GB game data can be pushed once
++        // and later app installs only carry the binaries
++        NSString* docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
++        if (bundleIdWithData == nil && docs && [[NSFileManager defaultManager] fileExistsAtPath: [docs stringByAppendingPathComponent: @"Data/data.unity3d"]])
++        {
++            dir = AllocCString(docs);
++            NSLog(@"[shim] using game data from %@/Data", docs);
++        }
++        else if (bundleIdWithData == nil)
+             dir = AllocCString([[NSBundle mainBundle] bundlePath]);
+         else
+             dir = AllocCString([[NSBundle bundleWithIdentifier: bundleIdWithData] bundlePath]);
+diff -ruN a/UnityAppController.mm b/UnityAppController.mm
+--- a/UnityAppController.mm
++++ b/UnityAppController.mm
+@@ -193,7 +193,7 @@
+         [audioSession setActive: YES error: nil];
+     }
+     [audioSession addObserver: self forKeyPath: @"outputVolume" options: 0 context: nil];
+-    UnityUpdateMuteState([audioSession outputVolume] < 0.01f ? 1 : 0);
++    if (0) UnityUpdateMuteState([audioSession outputVolume] < 0.01f ? 1 : 0);
+ 
+     [self subscribeToThermalChanges];
+ #if UNITY_REPLAY_KIT_AVAILABLE
+@@ -486,7 +486,7 @@
+ {
+     if ([keyPath isEqual: @"outputVolume"])
+     {
+-        UnityUpdateMuteState([[AVAudioSession sharedInstance] outputVolume] < 0.01f ? 1 : 0);
++        if (0) UnityUpdateMuteState([[AVAudioSession sharedInstance] outputVolume] < 0.01f ? 1 : 0);
+     }
+ }
+ 
+@@ -565,7 +565,7 @@
+ 
+ - (void)updateUnityAudioOutput
+ {
+-    UnityUpdateMuteState([[AVAudioSession sharedInstance] outputVolume] < 0.01f ? 1 : 0);
++    if (0) UnityUpdateMuteState([[AVAudioSession sharedInstance] outputVolume] < 0.01f ? 1 : 0);
+ }
+ 
+ - (void)addSnapshotViewController

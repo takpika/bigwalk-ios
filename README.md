@@ -1,0 +1,245 @@
+# Big Walk on Unity's iOS player
+
+This project runs the **macOS** build of [Big Walk](https://store.steampowered.com/app/1478500/) (1.6.0,
+Unity 6000.3.17f1, IL2CPP) on Unity's **iOS** player, without the game's source.
+
+The game's compiled code (`GameAssembly`) and data are linked against Unity's iOS player library and
+Xcode trampoline. They are unchanged apart from a few byte-checked patches. Native shims cover what the
+desktop game expects but the iOS player doesn't provide.
+
+It runs in two places:
+
+- **Apple Silicon Mac**, as a "Designed for iPad" app. Keyboard, mouse with pointer lock, controllers
+  and voice chat all work.
+- **iPhone** (tested on iPhone 16, iOS 27). It has on-screen touch controls, the software keyboard,
+  controllers, voice chat and online play. With an external display (USB-C or AirPlay), the game fills
+  that screen and the iPhone becomes the controller and trackpad.
+
+Online play uses Epic Online Services (EOS), the same service the game already uses for lobbies. Steam is
+not part of the app: a stand-in `steam_api` reports that Steam isn't running, and the game takes its own
+"no Steam" paths.
+
+> **Unofficial.** This is an independent experiment and is not affiliated with or endorsed by House
+> House, Unity or Epic Games. **No game files are included.** You need your own copy of Big Walk for
+> macOS. The scripts read it from your Steam folder and build the app locally. Don't redistribute the
+> built apps.
+
+## Requirements
+
+- An Apple Silicon Mac with Xcode (iOS 27 SDK) and Python 3.
+- **Big Walk 1.6.0 for macOS** (Steam). Every patch checks the bytes it changes, so other versions are
+  rejected rather than broken.
+- **Unity 6000.3.17f1 iOS Build Support**. Use either of these:
+  - an editor installed with Unity Hub with the iOS module:
+    `/Applications/Unity/Hub/Editor/6000.3.17f1/PlaybackEngines/iOSSupport`
+  - the installer package `UnitySetup-iOS-Support-for-Editor-6000.3.17f1.pkg` from the Unity download
+    archive, expanded with `pkgutil --expand-full <pkg> unity-ios`. Its folder is
+    `unity-ios/TargetSupport.pkg.tmp/Payload/iOSSupport`.
+- An **Apple Developer account**, for signing (development profiles; see [Signing](#signing)).
+- For the iPhone only:
+  - **EOS SDK for iOS 1.19.0.3** (`EOSSDK.framework`), either from the Epic Developer Portal or from
+    [PlayEveryWare's EOS plugin for Unity](https://github.com/PlayEveryWare/eos_plugin_for_unity) 6.0.2
+    at `Assets/Plugins/iOS/EOSSDK.framework`.
+  - [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) with a RemotePairing record for the
+    phone. It works over the local network or a VPN such as Tailscale.
+- Optional: [UnityPy](https://github.com/K0lb3/UnityPy), to extract the game's icon font for the touch
+  controls. Without it they use SF Symbols.
+
+## Setup
+
+```sh
+cp config.example.sh config.sh     # then fill in paths, signing identity, profiles, iPhone address
+```
+
+`config.sh` is git-ignored. Every setting can also be passed as an environment variable.
+
+## Build and run
+
+```sh
+# Mac
+./build.sh && ./package_mac.sh && ./run_mac.sh
+
+# iPhone
+./build.sh && SLIM=1 ./package_device.sh   # ~185 MB app; the 3.4 GB of data is copied separately
+device/install.py                          # install the app
+device/push_data.py                        # copy the data to the app's Documents (first time: 3.4 GB)
+device/run.py                              # launch and stream the output (also build/device-run.log)
+```
+
+- Without `SLIM=1`, the data is inside the app (3.6 GB to install every time).
+- With `SLIM=1`, re-run `device/push_data.py` after each repackage. It skips the large files that are
+  already on the phone and re-sends only the small ones (~25 MB).
+- `device/pull_crashes.py` copies crash and out-of-memory (jetsam) reports to `build/device-crashes`.
+
+Optional, once, for the touch controls' menu, chat and mute icons:
+
+```sh
+python3 -m venv build/venv && build/venv/bin/pip install UnityPy
+build/venv/bin/python tools/extract_icon_font.py   # -> build/assets/HouseHouseIcons.ttf, takes a few minutes
+```
+
+## Signing
+
+| | Bundle ID | Profile |
+|---|---|---|
+| Mac | `MAC_BUNDLE_ID` | iOS App Development profile that includes this Mac's device ID |
+| iPhone | `DEVICE_BUNDLE_ID` | iOS App Development profile with **Increased Memory Limit** and **Extended Virtual Addressing** |
+
+The iPhone build needs the memory capabilities. Without them, iOS kills the game at 3.4 GB, while it needs
+about 5 GB in a world. The quickest way to get such a profile is to let Xcode create it:
+
+```sh
+cd tools/profilegen && DEVICE_BUNDLE_ID=com.example.bigwalk TEAM_ID=ABCDE12345 xcodegen   # needs xcodegen
+open BigWalkProfile.xcodeproj    # build once to your iPhone, then point DEVICE_PROFILE at the profile
+                                 # in ~/Library/Developer/Xcode/UserData/Provisioning Profiles
+```
+
+## Layout
+
+```
+config.example.sh      settings template (copy to config.sh)
+env.sh                 shared by the scripts: settings, data copy, icon, signing
+build.sh               patch Unity's trampoline + player, compile the shims, retag + patch GameAssembly, link
+package_mac.sh         Mac: Info.plist, data, plugins, icon, signing ("Designed for iPad" wrapper)
+run_mac.sh             Mac: register with LaunchServices and launch; passes BW_* variables on
+package_device.sh      iPhone: plain app, iOS EOS SDK + proxy, data, signing
+retag_plugins.sh       the game's macOS native plugins -> arm64, platform retagged to iOS
+
+src/
+  shims.mm             internal-call overrides, audio plugin, microphone permission, OpenSSL trust
+  input_shim.mm        keyboard, mouse, pointer lock -> Unity's input manager
+  touch_controls.mm    on-screen controls (iPhone)
+  device_tuning.mm     texture memory budget, landscape orientation
+  external_display.mm  game on an external display, controls on the iPhone
+  il2cpp_helpers.h     helpers for calling managed code through the il2cpp API
+  main.mm, RegisterFeatures.cpp                 single-binary entry point, shim start-up hook
+  plugins/steam_api_shim.c                      stand-in steam_api: Steam is not running
+  plugins/eos_login_shim.c                      EOS proxy: creates the Device ID before login
+
+patches/
+  trampoline.diff        changes to Unity's trampoline (applied to a copy in build/tramp)
+  patch_player.py        libiPhone-lib.a: accept data built for macOS
+  patch_gameassembly.py  GameAssembly: online over EOS without Steam, Rewired backend (14 sites, see the file)
+  patch_eos_name.py      point the game's EOS P/Invokes at the EOS proxy
+
+device/                  iPhone over pymobiledevice3: install, push_data, run, pull_crashes
+tools/
+  gen_registration.py    engine module / internal-call registration (run by build.sh)
+  extract_icon_font.py   the game's icon font, for the touch controls
+  check_ios_imports.py   check a Mach-O's imports against the iOS SDK
+  profilegen/            placeholder app for creating the iPhone provisioning profile
+```
+
+## How it works
+
+### Running macOS game code on the iOS player
+
+| Problem | Fix |
+|---|---|
+| The iOS player normally registers only the engine modules and internal calls the game uses (code stripping) | `tools/gen_registration.py` registers all of them: 76 modules and about 10.8k internal calls |
+| The data is built for macOS (build target 2) | `patch_player.py`: `SerializedFile::ReadMetadata` accepts it and treats it as iOS |
+| GameAssembly and the native plugins are macOS dylibs | arm64 slice, `LC_BUILD_VERSION` retagged to iOS (Steam's library is replaced by the stand-in, not shipped). The Dissonance audio plugin is loaded and registered with `UnityRegisterAudioPlugin` |
+| `Application.platform` is now `IPhonePlayer`, and the game ships no working iOS EOS settings | The data copy's `eos_ios_config.json` takes the client and deployment from `eos_macos_config.json` (data only; the game's files are untouched) |
+| `Screen.mainWindowDisplayInfo` is desktop-only and missing from the iOS player | Implemented in `shims.mm` from `UIScreen` |
+| `Microphone.Start` blocks the main thread on the permission prompt | Permission is requested asynchronously at launch |
+| macOS only runs iOS apps it knows about | A LaunchServices "Designed for iPad" wrapper (`Wrapper/` + `WrappedBundle`) |
+
+### Input
+
+- **Keyboard**: UIPress events and `GCKeyboard` feed `UnitySetKeyboardKeyState`, so key releases are
+  real. Typed characters go to the IMGUI event queue.
+- **Mouse (Mac)**: an AppKit `NSEvent` monitor writes buttons, raw deltas and scroll into the player's
+  input manager; UIKit would only report a click once the button is released. A locked cursor
+  (`Cursor.lockState`) detaches and hides the system cursor.
+- **Controllers**: Rewired's macOS backend uses IOKit HID, which the iOS sandbox refuses. A patch selects
+  Rewired's Apple GameController backend instead.
+- **Touch (iPhone)**: on-screen controls drawn in the game's hand-drawn style, icons only:
+  - a floating move stick on the left, and drag-to-look on the right
+  - buttons for jump, use, drop, crouch, sit, sprint and wave left/right
+  - menu, chat and mute buttons. They use the game's icon font when it has been extracted, and the mute
+    icon follows the voice chat state.
+  - Most buttons drive a hidden `GCVirtualController`, which the game sees as a normal gamepad.
+    Actions with no virtual-controller element (sprint, sit, menu, chat) are sent as keys.
+  - The controls appear only while touch is the active input, no physical controller is connected, and
+    the game has locked the cursor (in play, not in menus).
+- **Text fields**: the game sees the real platform (iPhone), so TextMeshPro and uGUI open the software
+  keyboard as they would in an iOS build. The trampoline retries focus once if the keyboard doesn't take
+  first responder.
+
+### iPhone specifics
+
+- **Memory**:
+  - The profile's memory capabilities raise the per-app limit from 3.4 GB to 6.6 GB.
+  - Texture mip limit 2 is applied before the first level loads.
+  - It stays fixed when the graphics quality changes, because re-uploading every texture at runtime
+    briefly doubles texture memory.
+- **Data**: the trampoline reads `Documents/Data` when present, so app reinstalls stay small (`SLIM=1`).
+- **EOS**:
+  - The iOS EOS SDK replaces the macOS one.
+  - Its OpenSSL has its build machine's CA path compiled in, so `SSL_CERT_FILE` points at a CA bundle
+    shipped in the app; without it, the EOS lobby and messaging WebSockets fail TLS.
+  - On both Mac and iPhone, the game's P/Invokes load a small proxy (`libEOSSDK-DeviceIdShim`) that re-exports the SDK. Before a
+    Device ID login, the proxy creates the Device ID; the game left that step to platform code that
+    doesn't run here.
+- **External display**: Info.plist declares a scene for external displays, so iOS hands the screen to
+  the app instead of mirroring. Unity's view moves to that screen and is rendered at its resolution. The
+  iPhone shows the touch controls in play. In menus it becomes a trackpad: one finger moves a cursor
+  drawn on the external screen (the game's own cursor image), tap clicks, hold then move drags, and two
+  fingers scroll. The software keyboard stays on the iPhone. Everything moves back when the display is
+  disconnected.
+- **Voice chat audio**: while the microphone is on, iOS would route game audio to the earpiece. The
+  shim adds the speaker and Bluetooth A2DP options that Unity's iOS player setting would have set.
+- **Orientation**: forced to landscape. The game's iOS player settings carry Unity's portrait default.
+
+### GameAssembly patches
+
+`patches/patch_gameassembly.py` patches 14 places. Each one checks the original bytes first, so
+re-running it is safe.
+
+Steam is not running, so the game already skips most of its Steam code. The patches cover the places
+that don't:
+
+- EOS setup waits for Steam, and the network uses the EOS transport only when Steam is up. The patches
+  remove the wait and use EOS + IP regardless.
+- Some code uses Steam without checking first:
+  - EOS login uses a Device ID (with the product name as display name) instead of a Steam ticket.
+  - No Steam connection monitor is added; the game's own "no monitor" path then reports online.
+  - Rich presence keeps its object, minus the calls to Steam friends.
+- Rewired uses its Apple GameController backend.
+
+## Runtime options
+
+`run_mac.sh` passes every `BW_*` environment variable to the app. On the iPhone, give them to
+`device/run.py` as `KEY=VALUE` arguments.
+
+| Variable | Effect |
+|---|---|
+| `BW_MOUSE_SCALE` | mouse delta multiplier (default 1) |
+| `BW_TEX_MIP_LIMIT` | texture mip limit (default 2 on iPhone, 0 on Mac); also Info.plist `BWTextureMipLimit` |
+| `BW_KEEP_ORIENTATION=1` | don't force landscape |
+| `BW_TOUCH_CONTROLS=always\|off` | override when the touch controls are shown |
+| `BW_LOOK_SCALE` | touch look sensitivity (default 1.6) |
+
+## Changing the trampoline
+
+`build.sh` copies Unity's `Trampoline/Classes` to `build/tramp` and applies `patches/trampoline.diff`.
+After editing files there, regenerate the diff from a pristine copy:
+
+```sh
+mkdir -p /tmp/t && cp -R "$UNITY_IOS_SUPPORT/Trampoline/Classes" /tmp/t/a && cp -R build/tramp /tmp/t/b
+rm /tmp/t/b/.patched; (cd /tmp/t && diff -ruN a b) > patches/trampoline.diff
+```
+
+## Known limitations
+
+- **Crossplay with the Steam build** works only where the Steam build can reach EOS. The Steam macOS
+  build's EOS SDK looks for its CA bundle at `/usr/local/ssl/cert.pem`. On a Mac without that file, its
+  lobby WebSocket fails TLS, and players can't join each other's lobbies by code in either direction.
+- **Achievements, Steam friends and invites** are unavailable.
+- **Game updates** move the patched code. The scripts refuse a different build until the patch offsets
+  are updated.
+
+## License
+
+The code in this repository is MIT licensed (see `LICENSE`). Big Walk, Unity, the EOS SDK and Steamworks
+are not included and belong to their respective owners.

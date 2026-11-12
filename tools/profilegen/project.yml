@@ -1,0 +1,22 @@
+# Placeholder app whose only job is to make Xcode create a development profile with the memory
+# capabilities the iPhone build needs (see README, "Provisioning profile for the iPhone").
+#   cd tools/profilegen && DEVICE_BUNDLE_ID=... TEAM_ID=... xcodegen && open BigWalkProfile.xcodeproj
+name: BigWalkProfile
+targets:
+  BigWalkProfile:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources: [App]
+    info: { path: App/Info.plist, properties: { UILaunchScreen: {} } }
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        com.apple.developer.kernel.increased-memory-limit: true
+        com.apple.developer.kernel.increased-debugging-memory-limit: true
+        com.apple.developer.kernel.extended-virtual-addressing: true
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: ${DEVICE_BUNDLE_ID}
+      DEVELOPMENT_TEAM: ${TEAM_ID}
+      CODE_SIGN_STYLE: Automatic
+      CODE_SIGN_ENTITLEMENTS: App/App.entitlements
