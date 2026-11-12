@@ -40,7 +40,8 @@ SRCS=()
 while IFS= read -r -d '' f; do SRCS+=("$f"); done < <(find "$TR" \( -name '*.mm' -o -name '*.m' -o -name '*.cpp' \) -print0)
 SRCS+=("$TRAMP/Libraries/Il2CppOptions.cpp" "$GEN/UnityClassRegistration.cpp" "$GEN/IcallRegistration.cpp")
 SRCS+=("$HERE/src/main.mm" "$HERE/src/RegisterFeatures.cpp" "$HERE/src/shims.mm" "$HERE/src/input_shim.mm"
-       "$HERE/src/device_tuning.mm" "$HERE/src/touch_controls.mm" "$HERE/src/external_display.mm")
+       "$HERE/src/device_tuning.mm" "$HERE/src/touch_controls.mm" "$HERE/src/external_display.mm"
+       "$HERE/src/mouse_cursor.mm")
 
 OBJS=()
 for s in "${SRCS[@]}"; do

@@ -61,7 +61,10 @@ static int HidToUnityKey(GCKeyCode hid)
     return 0;
 }
 
+extern "C" void* il2cpp_resolve_icall(const char*);
+extern "C" void il2cpp_add_internal_call(const char*, const void*);
 extern "C" void TouchControlsNoteInput(int kind);   // touch_controls.mm (2 = keyboard/mouse)
+extern "C" void MouseCursorStart();                  // mouse_cursor.mm
 static std::unordered_set<int> g_down;
 static void SetKey(int code, bool down)
 {
@@ -76,6 +79,19 @@ extern "C" void InputShimAddMouseDelta(float dx, float dy)
     float* d = IMField(kMouseDelta);
     d[0] += dx; d[1] += dy;
 }
+// Input.mousePresent: iOS reports no mouse, so the game's UI (Rewired's input module) ignores mouse
+// input. Report one while a pointer is in use: the external-display trackpad, or a connected mouse
+// (see mouse_cursor.mm).
+static bool g_trackpadActive = false;
+static bool (*o_mousePresent)();
+static bool Shim_Input_GetMousePresentInternal() { return g_trackpadActive || GCMouse.current != nil || (o_mousePresent && o_mousePresent()); }
+extern "C" void InputShimSetTrackpadActive(bool on) { g_trackpadActive = on; }
+extern "C" void InputShimRegisterIcalls()
+{
+    if ((o_mousePresent = (bool (*)())il2cpp_resolve_icall("UnityEngine.Input::GetMousePresentInternal")))
+        il2cpp_add_internal_call("UnityEngine.Input::GetMousePresentInternal", (const void*)Shim_Input_GetMousePresentInternal);
+}
+
 // trackpad on the iPhone while the game is on an external display (external_display.mm)
 extern "C" void InputShimSetMousePosition(float x, float y)   // pixels, origin bottom-left
 {
@@ -320,6 +336,7 @@ static void PollCursorState()
 
 extern "C" void DeviceTuningStart();
 extern "C" void TouchControlsAttach(UIView* view);
+extern "C" void ExternalDisplayRegister(UIViewController* vc);
 extern "C" void InputShimAttachToView()
 {
     DeviceTuningStart();
@@ -335,9 +352,14 @@ extern "C" void InputShimAttachToView()
     [view addGestureRecognizer: obs];
     InstallPresses(view);
     TouchControlsAttach(view);
+    ExternalDisplayRegister(vc);
+    MouseCursorStart();
     InstallPointerLock(vc);
     PollCursorState();
-    [NSTimer scheduledTimerWithTimeInterval: 0.1 repeats: YES block: ^(NSTimer*) { PollCursorState(); }];
+    [NSTimer scheduledTimerWithTimeInterval: 0.1 repeats: YES block: ^(NSTimer*) {
+        PollCursorState();
+        ExternalDisplayRegister(UnityGetGLViewController());   // follows Unity replacing its view controller
+    }];
 }
 
 extern "C" void InputShimInit()

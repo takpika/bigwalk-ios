@@ -83,7 +83,7 @@ cat > "$1/Info.plist" <<EOF
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
 <key>unityCloudProjectID</key><string></string>
 <key>UIApplicationSceneManifest</key><dict>
-  <key>UIApplicationSupportsMultipleScenes</key><false/>
+  <key>UIApplicationSupportsMultipleScenes</key><true/>   <!-- needed for the external display scene -->
   <key>UISceneConfigurations</key><dict><key>UIWindowSceneSessionRoleApplication</key><array><dict>
     <key>UISceneConfigurationName</key><string>Default Configuration</string>
     <key>UISceneDelegateClassName</key><string>UnityScene</string>

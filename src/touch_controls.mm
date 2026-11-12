@@ -352,6 +352,8 @@ static bool HasPhysicalController()
     return false;
 }
 
+static bool g_externalDisplay = false;   // external_display.mm: the game is on another screen
+
 static void SetShown(bool show) API_AVAILABLE(ios(17.0))
 {
     if (!g_root) Build();
@@ -377,12 +379,10 @@ static void SetShown(bool show) API_AVAILABLE(ios(17.0))
         [g_stick resetToRest];
         g_padConnected = false;
         [g_pad disconnect];
-        InputShimSetTouchMouseSimulation(true);
+        InputShimSetTouchMouseSimulation(!g_externalDisplay);   // with the game on an external display the iPhone's touches never reach it
     }
     g_root.hidden = !show;
 }
-
-static bool g_externalDisplay = false;   // external_display.mm: the game is on another screen
 
 static void Evaluate()
 {
@@ -436,5 +436,6 @@ extern "C" void TouchControlsAttach(UIView* unityView)
 extern "C" void TouchControlsSetExternalDisplay(bool on)
 {
     g_externalDisplay = on;
+    if (!g_root || g_root.hidden) InputShimSetTouchMouseSimulation(!on);   // controls hidden (menus)
     if (g_root) { [g_root.superview bringSubviewToFront: g_root]; Evaluate(); }
 }

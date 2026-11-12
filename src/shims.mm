@@ -9,6 +9,7 @@ extern "C" void il2cpp_add_internal_call(const char* name, const void* method);
 extern "C" void* il2cpp_resolve_icall(const char* name);
 extern "C" void DeviceTuningEarly();
 extern "C" void DeviceTuningRegisterIcalls();
+extern "C" void InputShimRegisterIcalls();
 extern "C" void InputShimInit();
 
 // ---------------------------------------------------------------------------------------------
@@ -124,6 +125,7 @@ extern "C" void ShimOverrideInternalCalls()
 {
     il2cpp_add_internal_call("UnityEngine.Screen::GetMainWindowDisplayInfo_Injected", (const void*)Shim_Screen_GetMainWindowDisplayInfo_Injected);
     DeviceTuningRegisterIcalls();
+    InputShimRegisterIcalls();
     if ((o_Application_get_platform = (int (*)())il2cpp_resolve_icall("UnityEngine.Application::get_platform")))
         il2cpp_add_internal_call("UnityEngine.Application::get_platform", (const void*)Shim_Application_get_platform);
 }

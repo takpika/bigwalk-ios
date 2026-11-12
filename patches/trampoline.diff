@@ -53,6 +53,25 @@ diff -ruN a/UI/Keyboard.mm b/UI/Keyboard.mm
  
  
  #if PLATFORM_TVOS
+diff -ruN a/UI/UnityAppController+ViewHandling.mm b/UI/UnityAppController+ViewHandling.mm
+--- a/UI/UnityAppController+ViewHandling.mm
++++ b/UI/UnityAppController+ViewHandling.mm
+@@ -100,7 +100,14 @@
+ #endif
+     _unityView.autoresizingMask     = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+ 
+-    _rootController.view = _rootView = _unityView;
++    // ios-shim: Unity's view sits in a container that is the controller's view, so it can move to an
++    // external display while the view controller (which registers that display's scene) stays on the iPhone
++    _rootView = [[UIView alloc] initWithFrame: _unityView.frame];
++    _rootView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
++    _rootView.backgroundColor = UIColor.blackColor;
++    _unityView.frame = _rootView.bounds;
++    [_rootView addSubview: _unityView];
++    _rootController.view = _rootView;
+ }
+ 
+ - (void)willTransitionToViewController:(UIViewController*)toController fromViewController:(UIViewController*)fromController
 diff -ruN a/UI/UnityView+Keyboard.mm b/UI/UnityView+Keyboard.mm
 --- a/UI/UnityView+Keyboard.mm
 +++ b/UI/UnityView+Keyboard.mm

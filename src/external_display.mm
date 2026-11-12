@@ -1,18 +1,20 @@
 // External display (USB-C / AirPlay): the game fills the external screen and the iPhone becomes the
-// controller: the touch controls in play, a trackpad (with a drawn cursor) in menus.
+// controller: the touch controls in play, a trackpad that moves the game's cursor in menus (mouse_cursor.mm).
 //
-// Info.plist declares a scene for UIWindowSceneSessionRoleExternalDisplayNonInteractive with this
-// delegate, so iOS hands us the screen instead of mirroring. On connect, Unity's view moves into a
-// window on that screen; on disconnect it moves back.
+// iOS hands us the screen instead of mirroring because Info.plist declares a scene for
+// UIWindowSceneSessionRoleExternalDisplayNonInteractive with this delegate (iOS 26 and earlier) and
+// Unity's view controller registers it as a scene accessory (iOS 27 and later). On connect, Unity's view
+// moves into a window on that screen; on disconnect it moves back.
 #import <UIKit/UIKit.h>
-#include "il2cpp_helpers.h"
 
 extern "C" UIView* UnityGetGLView();
 extern "C" void TouchControlsSetExternalDisplay(bool on);    // touch_controls.mm
 extern "C" bool InputShimCursorLocked();                     // input_shim.mm
 extern "C" void InputShimSetKey(int code, bool down);
-extern "C" void InputShimSetMousePosition(float x, float y);
 extern "C" void InputShimAddScroll(float dx, float dy);
+extern "C" void InputShimSetTrackpadActive(bool on);
+extern "C" void MouseCursorMoveBy(float dx, float dy, bool addDelta);   // mouse_cursor.mm
+extern "C" void MouseCursorSetTrackpad(bool on);
 
 static const int kMouse0 = 323;   // Unity KeyCode.Mouse0
 static UIColor* Ink()   { return [UIColor colorWithRed: 0x1C / 255.0 green: 0x23 / 255.0 blue: 0x47 / 255.0 alpha: 1]; }
@@ -24,79 +26,6 @@ static __weak UIView* g_home;      // where Unity's view lives normally
 static NSUInteger g_homeIndex;
 static CGFloat g_homeScale;
 static NSTimer* g_modeTimer;
-
-// ------------------------------------------------------------------ cursor (on the external screen)
-static CALayer* g_cursor;
-static CGPoint g_cursorPos;        // points in the external view
-
-// The game's menu cursor (CursorManager.UIcursor): a texture it hands to Cursor.SetCursor, which only a
-// desktop OS draws. Encode it to PNG through Unity and draw it ourselves.
-static CALayer* GameCursor()
-{
-    void* cmK = il2::KlassAnywhere("", "CursorManager");
-    void* getInstance = cmK ? il2::MethodSig(cmK, "get_instance", 0, nullptr) : nullptr;
-    void* field = cmK ? il2cpp_class_get_field_from_name(cmK, "UIcursor") : nullptr;
-    void* encode = il2::MethodSig(il2::Klass("UnityEngine.ImageConversionModule", "UnityEngine", "ImageConversion"), "EncodeToPNG", 1, nullptr);
-    if (!getInstance || !field || !encode) return nil;
-    bool threw = false;
-    void* manager = il2::Invoke(getInstance, nullptr, nullptr, &threw);
-    if (!manager || threw) return nil;
-    char* data = (char*)manager + il2cpp_field_get_offset(field);   // struct CursorData { Texture2D texture; Vector2 hotSpot; }
-    void* texture = *(void**)data;
-    float hotX = *(float*)(data + 8), hotY = *(float*)(data + 12);
-    if (!texture) return nil;
-    void* args[1] = { texture };
-    void* png = il2::Invoke(encode, nullptr, args, &threw);   // fails if the texture isn't CPU-readable
-    if (!png || threw) return nil;
-    size_t length = *(uintptr_t*)((char*)png + 24);
-    UIImage* image = [UIImage imageWithData: [NSData dataWithBytes: il2::ArrayData(png) length: length]];
-    if (!image) return nil;
-    CGFloat k = MIN(1.0, 40.0 / MAX(image.size.width, image.size.height));   // about 40 pt at most
-    CALayer* l = [CALayer layer];
-    l.contents = (__bridge id)image.CGImage;
-    l.bounds = CGRectMake(0, 0, image.size.width * k, image.size.height * k);
-    l.anchorPoint = CGPointMake(hotX / image.size.width, hotY / image.size.height);   // hot spot: top-left origin, like the layer
-    l.zPosition = 1000;
-    return l;
-}
-
-// Fallback: an arrow in the game's colours
-static CAShapeLayer* DrawnCursor()
-{
-    UIBezierPath* p = [UIBezierPath bezierPath];   // arrow, tip at (0,0)
-    [p moveToPoint: CGPointMake(0, 0)];
-    [p addLineToPoint: CGPointMake(0, 26)];
-    [p addLineToPoint: CGPointMake(7, 20)];
-    [p addLineToPoint: CGPointMake(12, 31)];
-    [p addLineToPoint: CGPointMake(17, 29)];
-    [p addLineToPoint: CGPointMake(12, 18)];
-    [p addLineToPoint: CGPointMake(21, 18)];
-    [p closePath];
-    CAShapeLayer* l = [CAShapeLayer layer];
-    l.path = p.CGPath;
-    l.fillColor = Paper().CGColor;
-    l.strokeColor = Ink().CGColor;
-    l.lineWidth = 2.5;
-    l.lineJoin = kCALineJoinRound;
-    l.shadowOpacity = 0.3; l.shadowRadius = 2; l.shadowOffset = CGSizeMake(0, 1);
-    l.zPosition = 1000;
-    return l;
-}
-
-// Move the cursor and report it to Unity as the mouse position.
-static void SetCursor(CGPoint p)
-{
-    UIView* gl = UnityGetGLView();
-    CGSize size = gl.bounds.size;
-    p.x = MIN(MAX(p.x, 0), size.width - 1);
-    p.y = MIN(MAX(p.y, 0), size.height - 1);
-    g_cursorPos = p;
-    [CATransaction begin]; [CATransaction setDisableActions: YES];
-    g_cursor.position = p;
-    [CATransaction commit];
-    CGFloat s = gl.contentScaleFactor;
-    InputShimSetMousePosition((float)(p.x * s), (float)((size.height - p.y) * s));
-}
 
 // ------------------------------------------------------------------ trackpad (on the iPhone)
 // one finger moves the cursor, tap clicks, press-and-hold then move drags, two fingers scroll
@@ -144,7 +73,7 @@ static void SetCursor(CGPoint p)
     [g setTranslation: CGPointZero inView: self];
     CGFloat speed = hypot(d.x, d.y);
     CGFloat gain = 1.4 + MIN(speed / 12.0, 1.6);   // slow = precise, fast = covers the screen
-    SetCursor(CGPointMake(g_cursorPos.x + d.x * gain, g_cursorPos.y + d.y * gain));
+    MouseCursorMoveBy((float)(d.x * gain), (float)(d.y * gain), true);   // moves the game's own cursor
 }
 - (void)scroll:(UIPanGestureRecognizer*)g
 {
@@ -166,12 +95,11 @@ static void SetCursor(CGPoint p)
 
 static BWTrackpad* g_trackpad;
 
-// Menus (cursor free): trackpad + cursor. Play (cursor locked): the touch controls (touch_controls.mm).
+// Menus (cursor free): the trackpad. Play (cursor locked): the touch controls (touch_controls.mm).
 static void UpdateMode()
 {
     bool menu = !InputShimCursorLocked();
     g_trackpad.hidden = !menu;
-    g_cursor.hidden = !menu;
     if (!menu && g_trackpad.dragging) { g_trackpad.dragging = NO; InputShimSetKey(kMouse0, false); }
 }
 
@@ -215,13 +143,12 @@ static void Attach(UIWindowScene* scene)
     UIView* ext = g_extWindow.rootViewController.view;
     ext.backgroundColor = UIColor.blackColor;
     MoveGameTo(ext, 0, scene.screen.scale);
-    g_cursor = GameCursor() ?: DrawnCursor();
-    [ext.layer addSublayer: g_cursor];
     g_extWindow.hidden = NO;
-    SetCursor(CGPointMake(ext.bounds.size.width / 2, ext.bounds.size.height / 2));
-
+    NSLog(@"[shim] game moved to the external display (%.0fx%.0f)", ext.bounds.size.width, ext.bounds.size.height);
     UpdateMode();
     g_modeTimer = [NSTimer scheduledTimerWithTimeInterval: 0.1 repeats: YES block: ^(NSTimer*) { UpdateMode(); }];
+    InputShimSetTrackpadActive(true);
+    MouseCursorSetTrackpad(true);
     TouchControlsSetExternalDisplay(true);
 }
 
@@ -230,17 +157,42 @@ static void Detach()
     if (!g_extWindow) return;
     [g_modeTimer invalidate]; g_modeTimer = nil;
     if (g_trackpad.dragging) InputShimSetKey(kMouse0, false);
+    InputShimSetTrackpadActive(false);
+    MouseCursorSetTrackpad(false);
     UIView* home = g_home;
     [g_phoneBackdrop removeFromSuperview];
     if (home) MoveGameTo(home, g_homeIndex, g_homeScale);
-    g_phoneBackdrop = nil; g_trackpad = nil; g_cursor = nil;
+    g_phoneBackdrop = nil; g_trackpad = nil;
     g_extWindow.hidden = YES;
     g_extWindow = nil;
     TouchControlsSetExternalDisplay(false);
 }
 
 @interface BWExternalDisplayScene : UIResponder <UIWindowSceneDelegate>
+@property (nonatomic) BOOL connected;
 @end
+
+// iOS 27: external display scenes must be registered at runtime as a scene accessory, by a view
+// controller that stays visible on the iPhone: Unity's (its view is the container that keeps Unity's view
+// on the iPhone, see trampoline UnityAppController+ViewHandling.mm). Unity may replace that controller
+// (orientation changes), so this is called periodically and registers with the current one.
+extern "C" void ExternalDisplayRegister(UIViewController* vc)
+{
+    if (NSProcessInfo.processInfo.isiOSAppOnMac || !vc) return;
+    if (@available(iOS 27.0, *))
+    {
+        static UISceneAccessoryRegistration* registration;
+        static __weak UIViewController* registeredWith;
+        if (registeredWith == vc) return;
+        if (registration && registeredWith) [registeredWith unregisterSceneAccessory: registration];
+        registeredWith = vc;
+        UISceneConfiguration* config = [UISceneConfiguration configurationWithName: @"External Display"
+                                                                       sessionRole: UIWindowSceneSessionRoleExternalDisplayNonInteractive];
+        config.delegateClass = BWExternalDisplayScene.class;
+        registration = [vc registerSceneAccessory: [UISceneAccessory externalNonInteractiveSceneAccessoryWithConfiguration: config]];
+        registration.enabled = YES;
+    }
+}
 
 @implementation BWExternalDisplayScene
 - (void)scene:(UIScene*)scene willConnectToSession:(UISceneSession*)session options:(UISceneConnectionOptions*)options
@@ -248,13 +200,23 @@ static void Detach()
     if (![scene isKindOfClass: UIWindowScene.class]) return;
     UIWindowScene* ws = (UIWindowScene*)scene;
     // the display may already be connected at launch, before Unity's view exists
+    // (a newly connecting scene is still "unattached" here, so don't go by its activation state)
+    __weak UIWindowScene* weakScene = ws;
     NSTimer* wait = [NSTimer scheduledTimerWithTimeInterval: 0.25 repeats: YES block: ^(NSTimer* t) {
-        if (ws.activationState == UISceneActivationStateUnattached) { [t invalidate]; return; }
+        UIWindowScene* s = weakScene;
+        if (!s || !self.connected) { [t invalidate]; return; }
         if (!UnityGetGLView().superview) return;
         [t invalidate];
-        Attach(ws);
+        Attach(s);
     }];
+    self.connected = YES;
     [wait fire];
 }
-- (void)sceneDidDisconnect:(UIScene*)scene { Detach(); }
+- (void)sceneDidDisconnect:(UIScene*)scene
+{
+    NSLog(@"[shim] external display disconnected");
+    self.connected = NO;
+    Detach();
+}
 @end
+

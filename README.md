@@ -110,7 +110,8 @@ src/
   input_shim.mm        keyboard, mouse, pointer lock -> Unity's input manager
   touch_controls.mm    on-screen controls (iPhone)
   device_tuning.mm     texture memory budget, landscape orientation
-  external_display.mm  game on an external display, controls on the iPhone
+  external_display.mm  game on an external display, controls and trackpad on the iPhone
+  mouse_cursor.mm      mouse in the game's menus; the game's cursor where iOS draws no pointer
   il2cpp_helpers.h     helpers for calling managed code through the il2cpp API
   main.mm, RegisterFeatures.cpp                 single-binary entry point, shim start-up hook
   plugins/steam_api_shim.c                      stand-in steam_api: Steam is not running
@@ -148,6 +149,14 @@ tools/
 
 - **Keyboard**: UIPress events and `GCKeyboard` feed `UnitySetKeyboardKeyState`, so key releases are
   real. Typed characters go to the IMGUI event queue.
+- **Mouse in menus**: the game's UI (Rewired's input module) needs several things before it uses a
+  mouse:
+  - Unity has to report a mouse. The iOS player reports none, so `Input.mousePresent` is overridden
+    while a mouse or the external-display trackpad is in use.
+  - On touch devices the module ignores the mouse unless `allowMouseInputIfTouchSupported` is set. The
+    shim sets it while a pointer is in use.
+  - The module also follows the game's virtual pointer (a Rewired PlayerMouse). Rewired never attaches it
+    to the hardware pointer on iOS, so the shim puts it on the real pointer position every frame.
 - **Mouse (Mac)**: an AppKit `NSEvent` monitor writes buttons, raw deltas and scroll into the player's
   input manager; UIKit would only report a click once the button is released. A locked cursor
   (`Cursor.lockState`) detaches and hides the system cursor.
@@ -181,12 +190,17 @@ tools/
   - On both Mac and iPhone, the game's P/Invokes load a small proxy (`libEOSSDK-DeviceIdShim`) that re-exports the SDK. Before a
     Device ID login, the proxy creates the Device ID; the game left that step to platform code that
     doesn't run here.
-- **External display**: Info.plist declares a scene for external displays, so iOS hands the screen to
-  the app instead of mirroring. Unity's view moves to that screen and is rendered at its resolution. The
-  iPhone shows the touch controls in play. In menus it becomes a trackpad: one finger moves a cursor
-  drawn on the external screen (the game's own cursor image), tap clicks, hold then move drags, and two
-  fingers scroll. The software keyboard stays on the iPhone. Everything moves back when the display is
-  disconnected.
+- **External display**: iOS hands the screen to the app instead of mirroring because Info.plist declares
+  an external-display scene and, from iOS 27, Unity's view controller registers it as a scene accessory.
+  - That registration only lasts while the registering view controller is on the iPhone, so Unity's
+    view sits in a container view (a one-line trampoline change), and only Unity's view moves to the
+    external screen, where it is rendered at that screen's resolution.
+  - The iPhone shows the touch controls in play. In menus it becomes a trackpad: one finger moves the
+    cursor, tap clicks, hold then move drags, and two fingers scroll. The software keyboard stays on the
+    iPhone. Everything moves back when the display is disconnected.
+  - The cursor is the game's own, its player settings' default cursor. Desktop players hand that texture
+    to the OS. The iOS player never loads it, so the shim follows the reference in the player settings,
+    has the engine load the texture from the game's data, and draws it at the pointer.
 - **Voice chat audio**: while the microphone is on, iOS would route game audio to the earpiece. The
   shim adds the speaker and Bluetooth A2DP options that Unity's iOS player setting would have set.
 - **Orientation**: forced to landscape. The game's iOS player settings carry Unity's portrait default.
@@ -236,6 +250,9 @@ rm /tmp/t/b/.patched; (cd /tmp/t && diff -ruN a b) > patches/trampoline.diff
   build's EOS SDK looks for its CA bundle at `/usr/local/ssl/cert.pem`. On a Mac without that file, its
   lobby WebSocket fails TLS, and players can't join each other's lobbies by code in either direction.
 - **Achievements, Steam friends and invites** are unavailable.
+- **A mouse on an iPhone** isn't supported. iPhone only takes a mouse through AssistiveTouch, which
+  shows its own pointer (it can't be hidden or locked) and delivers clicks as touches. Mice work on iPad
+  and Mac.
 - **Game updates** move the patched code. The scripts refuse a different build until the patch offsets
   are updated.
 
