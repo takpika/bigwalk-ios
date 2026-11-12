@@ -14,8 +14,9 @@ retag() { # source, output name
   codesign --remove-signature "$P/$2" 2>/dev/null || true
 }
 # Steam itself is not shipped: a stand-in that reports Steam as not running
-xcrun --sdk iphoneos clang -target "arm64-apple-ios$MINOS" -dynamiclib -O2 -Wall -o "$P/steam_api" \
-  "$HERE/src/plugins/steam_api_shim.c" -install_name @rpath/steam_api
+xcrun --sdk iphoneos swiftc -target "arm64-apple-ios$MINOS" -swift-version 5 -O -emit-library -module-name SteamAPIShim \
+  -module-cache-path "$OUT/swift-module-cache" -o "$P/steam_api" "$HERE/src/plugins/SteamAPI.swift" \
+  -Xlinker -install_name -Xlinker @rpath/steam_api
 retag "$PL/libEOSSDK-Mac-Shipping.dylib" libEOSSDK-Mac-Shipping
 install_name_tool -id @rpath/libEOSSDK-Mac-Shipping "$P/libEOSSDK-Mac-Shipping" 2>/dev/null   # file has no .dylib
 retag "$PL/Rewired_MacOS.bundle" Rewired_MacOS

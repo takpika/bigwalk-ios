@@ -24,7 +24,7 @@ diff -ruN a/UI/Keyboard.mm b/UI/Keyboard.mm
 +++ b/UI/Keyboard.mm
 @@ -1,4 +1,5 @@
  #include "Keyboard.h"
-+extern "C" UIView* ShimKeyboardHostView();   // ios-shim: src/external_display.mm
++extern "C" UIView* ShimKeyboardHostView();   // ios-shim: src/ExternalDisplay.swift
  #include "DisplayManager.h"
  #include "UnityAppController.h"
  #include "UnityForwardDecls.h"
@@ -79,7 +79,7 @@ diff -ruN a/UI/UnityView+Keyboard.mm b/UI/UnityView+Keyboard.mm
  
  - (NSArray*)keyCommands
  {
-+    // ios-shim: hardware keys are fed from UIPress/GCKeyboard (src/input_shim.mm) with real key-up events
++    // ios-shim: hardware keys are fed from UIPress/GCKeyboard (src/InputShim.swift) with real key-up events
 +    return nil;
      //keyCommands take control of buttons over UITextView, that's why need to return nil if text input field is active or we have an external keyboard attached AND a first responder
      if ([[KeyboardDelegate Instance] status] == Visible || ([[KeyboardDelegate Instance] hasExternalKeyboard] && [self hasFirstResponderInHeirachy: UnityGetGLView()]))

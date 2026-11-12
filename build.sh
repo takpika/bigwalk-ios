@@ -8,6 +8,7 @@ require_path GAME_APP UNITY_IOS_SUPPORT
 
 SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
 CC="xcrun --sdk iphoneos clang"
+SWIFTC="xcrun --sdk iphoneos swiftc"
 TARGET="-target arm64-apple-ios$MINOS"
 OBJ="$OUT/obj"
 APP="$OUT/BigWalkMac.app/Wrapper/BigWalk.app"
@@ -39,9 +40,6 @@ COMMON=($TARGET -DUNITY_VERSION_VER=6000 -DUNITY_VERSION_MAJ=3 -DUNITY_VERSION_M
 SRCS=()
 while IFS= read -r -d '' f; do SRCS+=("$f"); done < <(find "$TR" \( -name '*.mm' -o -name '*.m' -o -name '*.cpp' \) -print0)
 SRCS+=("$TRAMP/Libraries/Il2CppOptions.cpp" "$GEN/UnityClassRegistration.cpp" "$GEN/IcallRegistration.cpp")
-SRCS+=("$HERE/src/main.mm" "$HERE/src/RegisterFeatures.cpp" "$HERE/src/shims.mm" "$HERE/src/input_shim.mm"
-       "$HERE/src/device_tuning.mm" "$HERE/src/touch_controls.mm" "$HERE/src/external_display.mm"
-       "$HERE/src/mouse_cursor.mm")
 
 OBJS=()
 for s in "${SRCS[@]}"; do
@@ -59,6 +57,16 @@ for s in "${SRCS[@]}"; do
     esac
   fi
 done
+
+# --- our code: Swift (src/*.swift; src/Bridge.h is what it sees of the C / C++ / Objective-C side) ---
+SWIFT_SRCS=("$HERE"/src/*.swift)
+SWIFT_OBJ="$OBJ/shim_swift.o"
+OBJS+=("$SWIFT_OBJ")
+if [ ! -f "$SWIFT_OBJ" ] || [ -n "$(find "${SWIFT_SRCS[@]}" "$HERE/src/Bridge.h" -newer "$SWIFT_OBJ")" ]; then
+  $SWIFTC $TARGET -sdk "$SDK" -swift-version 5 -O -g -wmo -module-name BigWalkShim \
+    -import-objc-header "$HERE/src/Bridge.h" -module-cache-path "$OUT/swift-module-cache" \
+    -c "${SWIFT_SRCS[@]}" -o "$SWIFT_OBJ"
+fi
 
 # --- player library: accept data built for macOS (patches/patch_player.py) ---
 PLIB="$OUT/patched/libiPhone-lib.a"
@@ -102,10 +110,10 @@ FRAMEWORKS=(Foundation UIKit AVFoundation AudioToolbox AVKit CFNetwork CoreGraph
             CoreLocation GameController Metal MetalKit QuartzCore Security SystemConfiguration MediaToolbox ReplayKit StoreKit
             UserNotifications AdSupport GameKit CoreHaptics CoreServices UniformTypeIdentifiers)
 FWFLAGS=(); for f in "${FRAMEWORKS[@]}"; do FWFLAGS+=(-framework "$f"); done
-$CC $TARGET -isysroot "$SDK" -o "$APP/BigWalk" "${OBJS[@]}" \
+$SWIFTC $TARGET -sdk "$SDK" -o "$APP/BigWalk" "${OBJS[@]}" \
   "$PLIB" "$TRAMP/Libraries/baselib.a" \
   -F"$APP/Frameworks" -framework GameAssembly \
   "${FWFLAGS[@]}" -liconv -lz -lc++ \
-  -Wl,-rpath,@executable_path/Frameworks -Wl,-ObjC -Wl,-dead_strip
+  -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -ObjC -Xlinker -dead_strip
 
 echo "linked: $APP/BigWalk"

@@ -46,8 +46,10 @@ PY
 # EOS P/Invokes (GameAssembly + metadata) at it
 add_eos_proxy() {
   local APP="$1" SDK="$2"
-  xcrun --sdk iphoneos clang -target "arm64-apple-ios$MINOS" -dynamiclib -O2 -Wall -o "$APP/Frameworks/libEOSSDK-DeviceIdShim" \
-    "$HERE/src/plugins/eos_login_shim.c" -install_name @rpath/libEOSSDK-DeviceIdShim -Wl,-reexport_library,"$SDK"
+  xcrun --sdk iphoneos swiftc -target "arm64-apple-ios$MINOS" -swift-version 5 -O -emit-library -module-name EOSDeviceIdShim \
+    -module-cache-path "$OUT/swift-module-cache" -import-objc-header "$HERE/src/plugins/EOSTypes.h" \
+    -o "$APP/Frameworks/libEOSSDK-DeviceIdShim" "$HERE/src/plugins/EOSDeviceIdShim.swift" \
+    -Xlinker -install_name -Xlinker @rpath/libEOSSDK-DeviceIdShim -Xlinker -reexport_library -Xlinker "$SDK"
   python3 "$HERE/patches/patch_eos_name.py" \
     "$APP/Frameworks/GameAssembly.framework/GameAssembly" "$APP/Data/Managed/Metadata/global-metadata.dat"
 }

@@ -99,23 +99,25 @@ open BigWalkProfile.xcodeproj    # build once to your iPhone, then point DEVICE_
 ```
 config.example.sh      settings template (copy to config.sh)
 env.sh                 shared by the scripts: settings, data copy, icon, signing
-build.sh               patch Unity's trampoline + player, compile the shims, retag + patch GameAssembly, link
+build.sh               patch Unity's trampoline + player, compile the shims (swiftc), retag + patch GameAssembly, link
 package_mac.sh         Mac: Info.plist, data, plugins, icon, signing ("Designed for iPad" wrapper)
 run_mac.sh             Mac: register with LaunchServices and launch; passes BW_* variables on
 package_device.sh      iPhone: plain app, iOS EOS SDK + proxy, data, signing
 retag_plugins.sh       the game's macOS native plugins -> arm64, platform retagged to iOS
 
-src/
-  shims.mm             internal-call overrides, audio plugin, microphone permission, OpenSSL trust
-  input_shim.mm        keyboard, mouse, pointer lock -> Unity's input manager
-  touch_controls.mm    on-screen controls (iPhone)
-  device_tuning.mm     texture memory budget, landscape orientation
-  external_display.mm  game on an external display, controls and trackpad on the iPhone
-  mouse_cursor.mm      mouse in the game's menus; the game's cursor where iOS draws no pointer
-  il2cpp_helpers.h     helpers for calling managed code through the il2cpp API
-  main.mm, RegisterFeatures.cpp                 single-binary entry point, shim start-up hook
-  plugins/steam_api_shim.c                      stand-in steam_api: Steam is not running
-  plugins/eos_login_shim.c                      EOS proxy: creates the Device ID before login
+src/                     our code, all Swift (UI in SwiftUI)
+  Bridge.h               what Swift sees of the C / C++ / Objective-C side: il2cpp API, trampoline,
+                         player functions (by mangled name)
+  main.swift             single-binary entry point
+  Shims.swift            start-up hook, internal-call overrides, audio plugin, microphone, OpenSSL trust
+  Il2Cpp.swift           calling managed code through the il2cpp API
+  InputShim.swift        keyboard, mouse, pointer lock -> Unity's input manager
+  TouchControls.swift    on-screen controls (iPhone; SwiftUI)
+  DeviceTuning.swift     texture memory budget, landscape, frame rate, resolution choices
+  ExternalDisplay.swift  game on an external display, trackpad on the iPhone (SwiftUI)
+  MouseCursor.swift      mouse in the game's menus; the game's cursor where iOS draws no pointer (SwiftUI)
+  plugins/SteamAPI.swift         stand-in steam_api: Steam is not running
+  plugins/EOSDeviceIdShim.swift  EOS proxy: creates the Device ID before login (EOSTypes.h: SDK types)
 
 patches/
   trampoline.diff        changes to Unity's trampoline (applied to a copy in build/tramp)
@@ -141,7 +143,7 @@ tools/
 | The data is built for macOS (build target 2) | `patch_player.py`: `SerializedFile::ReadMetadata` accepts it and treats it as iOS |
 | GameAssembly and the native plugins are macOS dylibs | arm64 slice, `LC_BUILD_VERSION` retagged to iOS (Steam's library is replaced by the stand-in, not shipped). The Dissonance audio plugin is loaded and registered with `UnityRegisterAudioPlugin` |
 | `Application.platform` is now `IPhonePlayer`, and the game ships no working iOS EOS settings | The data copy's `eos_ios_config.json` takes the client and deployment from `eos_macos_config.json` (data only; the game's files are untouched) |
-| `Screen.mainWindowDisplayInfo` is desktop-only and missing from the iOS player | Implemented in `shims.mm` from `UIScreen` |
+| `Screen.mainWindowDisplayInfo` is desktop-only and missing from the iOS player | Implemented in `Shims.swift` from `UIScreen` |
 | `Microphone.Start` blocks the main thread on the permission prompt | Permission is requested asynchronously at launch |
 | macOS only runs iOS apps it knows about | A LaunchServices "Designed for iPad" wrapper (`Wrapper/` + `WrappedBundle`) |
 
