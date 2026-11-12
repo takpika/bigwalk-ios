@@ -17,7 +17,8 @@
 #include "il2cpp_helpers.h"
 
 extern "C" UIView* UnityGetGLView();
-extern "C" void InputShimSetMousePosition(float x, float y);
+extern "C" void InputShimSetMousePosition(float x, float y);   // view pixels
+extern "C" void InputShimViewToScreen(float* x, float* y);
 extern "C" void InputShimAddMouseDelta(float dx, float dy);
 extern "C" bool InputShimCursorLocked();
 
@@ -63,7 +64,9 @@ extern "C" void MouseCursorMoveBy(float dx, float dy, bool addDelta)
     float w, h;
     ScreenSize(&w, &h);
     if (!g_placed) { g_x = w / 2; g_y = h / 2; g_placed = true; }
-    float k = MAX(1.0f, h / 1080.0f);   // movement in 1080p pixels: the same speed relative to any screen
+    // movement in 1080p pixels: the same speed relative to any screen, whatever resolution it renders at
+    UIView* gl = UnityGetGLView();
+    float k = MAX(1.0f, (float)(gl.bounds.size.height * (gl.window.screen ?: UIScreen.mainScreen).nativeScale) / 1080.0f) * (w / (float)(gl.bounds.size.width * (gl.window.screen ?: UIScreen.mainScreen).nativeScale));
     g_x = MIN(MAX(g_x + dx * k, 0), w - 1);
     g_y = MIN(MAX(g_y - dy * k, 0), h - 1);
     InputShimSetMousePosition(g_x, g_y);
@@ -260,7 +263,7 @@ static void DrawCursor(bool show)
     UIImage* image = g_cursor.image;
     CGFloat pixels = image.scale;                                                      // image points -> pixels
     // desktop players show the texture's pixels as points: 64 on a ~960-point-high screen
-    CGFloat k = pixels * (gl.bounds.size.height * s / 960.0) / s;                      // image points -> screen points
+    CGFloat k = pixels * (gl.bounds.size.height / 960.0);                               // image points -> screen points
     CGPoint tip = [gl convertPoint: CGPointMake(g_x / s, gl.bounds.size.height - g_y / s) toView: host];   // pixels, bottom-left -> points
     g_cursor.frame = CGRectMake(tip.x - hotspot.x / pixels * k, tip.y - hotspot.y / pixels * k, image.size.width * k, image.size.height * k);
     g_cursor.hidden = NO;
@@ -280,7 +283,8 @@ static void MoveGameCursor()
     InputShimSetMousePosition(g_x, g_y);
     void* mouse = g_playerMouse ? il2cpp_gchandle_get_target(g_playerMouse) : nullptr;
     if (!mouse || !setPos) return;
-    float pos[2] = { g_x, g_y };
+    float pos[2] = { g_x, g_y };   // Unity screen coordinates (the game may render at a lower resolution)
+    InputShimViewToScreen(&pos[0], &pos[1]);
     void* a[1] = { pos };
     bool threw = false;
     il2::Invoke(setPos, mouse, a, &threw);   // throws once the object is destroyed

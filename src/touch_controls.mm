@@ -326,19 +326,28 @@ static void Build()
 }
 
 // Voice mute state from the game's voice chat (Dissonance) -> mic / muted-mic icon
+// The voice chat component: WorldManager.instance.dissonanceComms (only while in a world). Read through
+// two fields: a scene-wide search for it took over a second.
+static void* VoiceComms()
+{
+    static void* wmK = il2::KlassAnywhere("", "WorldManager");
+    static void* instanceField = wmK ? il2cpp_class_get_field_from_name(wmK, "instance") : nullptr;
+    static void* commsField = wmK ? il2cpp_class_get_field_from_name(wmK, "dissonanceComms") : nullptr;
+    if (!instanceField || !commsField) return nullptr;
+    void* world = nullptr;
+    il2cpp_field_static_get_value(instanceField, &world);
+    return world ? *(void**)((char*)world + il2cpp_field_get_offset(commsField)) : nullptr;
+}
+
 static void UpdateMuteIcon()
 {
     static void* commsK = il2::KlassAnywhere("Dissonance", "DissonanceComms");
     static void* isMuted = commsK ? il2::MethodSig(commsK, "get_IsMuted", 0, nullptr) : nullptr;
-    static void* find = il2::MethodSig(il2::Klass(il2::Core(), "UnityEngine", "Object"), "FindObjectOfType", 2, "System.Type");
-    static void* comms = nullptr; static int lookups = 0;
-    if (!isMuted || !find) return;
-    if (!comms && lookups++ % 10 == 0) { bool inactive = false; void* a[2] = { il2::TypeObject(commsK), &inactive }; comms = il2::Invoke(find, nullptr, a); }
+    void* comms = isMuted ? VoiceComms() : nullptr;
     if (!comms) return;
     bool threw = false;
     bool muted = il2::Unbox<bool>(il2::Invoke(isMuted, comms, nullptr, &threw));
-    if (threw) { comms = nullptr; return; }   // destroyed (scene change): look it up again
-    SetGlyph(g_buttons[bMute], muted ? 0xE018 : 0xE017);
+    if (!threw) SetGlyph(g_buttons[bMute], muted ? 0xE018 : 0xE017);
 }
 
 static bool HasPhysicalController()

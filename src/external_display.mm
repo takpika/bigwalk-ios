@@ -112,6 +112,19 @@ extern "C" UIView* ShimKeyboardHostView()
     return g_phoneBackdrop ?: UnityGetGLView();
 }
 
+// The game's resolution setting belongs to the screen it was chosen on (aspect included): when the game
+// moves to another screen, render at that screen's full resolution again (lower steps are offered for
+// it in the settings, device_tuning.mm).
+struct RefreshRate { uint32_t numerator, denominator; };
+enum FullscreenMode : int { kFullScreenWindow = 1 };
+void Screen_CUSTOM_SetResolution(int width, int height, FullscreenMode mode, const RefreshRate& rate);
+static void UseFullResolution(UIView* gl, UIScreen* screen)
+{
+    int w = (int)lround(gl.bounds.size.width * screen.nativeScale), h = (int)lround(gl.bounds.size.height * screen.nativeScale);
+    RefreshRate rate = { (uint32_t)screen.maximumFramesPerSecond, 1 };
+    Screen_CUSTOM_SetResolution(w, h, kFullScreenWindow, rate);
+}
+
 static void MoveGameTo(UIView* parent, NSUInteger index, CGFloat scale)
 {
     UIView* gl = UnityGetGLView();
@@ -143,6 +156,8 @@ static void Attach(UIWindowScene* scene)
     UIView* ext = g_extWindow.rootViewController.view;
     ext.backgroundColor = UIColor.blackColor;
     MoveGameTo(ext, 0, scene.screen.scale);
+    [ext layoutIfNeeded];
+    UseFullResolution(gl, scene.screen);
     g_extWindow.hidden = NO;
     NSLog(@"[shim] game moved to the external display (%.0fx%.0f)", ext.bounds.size.width, ext.bounds.size.height);
     UpdateMode();
@@ -161,7 +176,7 @@ static void Detach()
     MouseCursorSetTrackpad(false);
     UIView* home = g_home;
     [g_phoneBackdrop removeFromSuperview];
-    if (home) MoveGameTo(home, g_homeIndex, g_homeScale);
+    if (home) { MoveGameTo(home, g_homeIndex, g_homeScale); [home layoutIfNeeded]; UseFullResolution(UnityGetGLView(), UIScreen.mainScreen); }
     g_phoneBackdrop = nil; g_trackpad = nil;
     g_extWindow.hidden = YES;
     g_extWindow = nil;

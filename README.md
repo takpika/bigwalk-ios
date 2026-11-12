@@ -201,6 +201,13 @@ tools/
   - The cursor is the game's own, its player settings' default cursor. Desktop players hand that texture
     to the OS. The iOS player never loads it, so the shim follows the reference in the player settings,
     has the engine load the texture from the game's data, and draws it at the pointer.
+- **Frame rate**: the iOS player runs at 30 fps unless `Application.targetFrameRate` is set (the game
+  never sets it) and it honours `QualitySettings.vSyncCount`, which the game's quality levels set to 2.
+  iOS always syncs to the display, so vSync is kept off and the frame rate defaults to the display's
+  maximum. Unity still lowers it when the device gets hot (30 fps at "serious", 15 at "critical").
+- **Resolution**: the game's own resolution setting gets steps of the current screen's native size
+  (100/85/70/50 %). A lower one lowers the view's scale, so the drawable is that size and iOS scales it up
+  with filtering. Moving to or from an external display goes back to that screen's full resolution.
 - **Voice chat audio**: while the microphone is on, iOS would route game audio to the earpiece. The
   shim adds the speaker and Bluetooth A2DP options that Unity's iOS player setting would have set.
 - **Orientation**: forced to landscape. The game's iOS player settings carry Unity's portrait default.

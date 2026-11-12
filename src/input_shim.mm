@@ -92,9 +92,21 @@ extern "C" void InputShimRegisterIcalls()
         il2cpp_add_internal_call("UnityEngine.Input::GetMousePresentInternal", (const void*)Shim_Input_GetMousePresentInternal);
 }
 
-// trackpad on the iPhone while the game is on an external display (external_display.mm)
-extern "C" void InputShimSetMousePosition(float x, float y)   // pixels, origin bottom-left
+// Unity's screen coordinates differ from the view's pixels when the game renders at a lower resolution
+// (Screen.SetResolution scales the rendered image to the view): convert view pixels to them.
+int Screen_Get_Custom_PropWidth();
+int Screen_Get_Custom_PropHeight();
+extern "C" void InputShimViewToScreen(float* x, float* y)
 {
+    UIView* v = UnityGetGLView();
+    CGFloat s = v.contentScaleFactor, w = v.bounds.size.width * s, h = v.bounds.size.height * s;
+    if (w > 0 && h > 0) { *x *= Screen_Get_Custom_PropWidth() / w; *y *= Screen_Get_Custom_PropHeight() / h; }
+}
+
+// mouse position in the view's pixels, origin bottom-left (trackpad / drawn cursor: mouse_cursor.mm)
+extern "C" void InputShimSetMousePosition(float x, float y)
+{
+    InputShimViewToScreen(&x, &y);
     float* pos = IMField(kMousePos);
     pos[0] = x; pos[1] = y;
 }
@@ -162,8 +174,10 @@ static void PointerAt(UIView* v, CGPoint p)
 {
     CGFloat s = v.contentScaleFactor;
     CGPoint px = CGPointMake(p.x * s, (v.bounds.size.height - p.y) * s);
+    float sx = (float)px.x, sy = (float)px.y;
+    InputShimViewToScreen(&sx, &sy);
     float* pos = IMField(kMousePos);
-    pos[0] = (float)px.x; pos[1] = (float)px.y;
+    pos[0] = sx; pos[1] = sy;
     if (g_havePos && !g_gcMouseMoved && !g_nsMouse)
     {
         float* d = IMField(kMouseDelta);
