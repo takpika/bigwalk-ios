@@ -1,6 +1,6 @@
-diff -ruN a/Preprocessor.h b/Preprocessor.h
---- a/Preprocessor.h
-+++ b/Preprocessor.h
+diff --color -ruN a/Preprocessor.h b/Preprocessor.h
+--- a/Preprocessor.h	2026-11-13 10:53:43
++++ b/Preprocessor.h	2026-11-13 10:53:43
 @@ -41,7 +41,7 @@
  #define UNITY_TRAMPOLINE_IN_USE 1
  
@@ -19,16 +19,28 @@ diff -ruN a/Preprocessor.h b/Preprocessor.h
  #define UNITY_USES_REPLAY_KIT 0
  #define UNITY_USES_LOCATION 0
  #define UNITY_USES_GLES 0
-diff -ruN a/UI/Keyboard.mm b/UI/Keyboard.mm
---- a/UI/Keyboard.mm
-+++ b/UI/Keyboard.mm
-@@ -1,4 +1,5 @@
+diff --color -ruN a/UI/Keyboard.mm b/UI/Keyboard.mm
+--- a/UI/Keyboard.mm	2026-11-13 10:53:43
++++ b/UI/Keyboard.mm	2026-11-13 10:53:43
+@@ -1,4 +1,6 @@
  #include "Keyboard.h"
 +extern "C" UIView* ShimKeyboardHostView();   // ios-shim: src/ExternalDisplay.swift
++extern "C" void ShimKeyboardSubmitted();     // ios-shim: src/InputShim.swift
  #include "DisplayManager.h"
  #include "UnityAppController.h"
  #include "UnityForwardDecls.h"
-@@ -648,12 +649,22 @@
+@@ -141,6 +143,10 @@
+     {
+         _status = Done;
+         UnityKeyboard_StatusChanged(_status);
++        // ios-shim: the desktop game sends chat / posts on the Enter key; confirmed with the Done button or
++        // Return (not when the field just lost focus)
++        if (![sender isKindOfClass: [NSNotification class]])
++            ShimKeyboardSubmitted();
+     }
+     [self hide];
+ }
+@@ -648,12 +654,22 @@
      {
          editView.hidden = YES;
  
@@ -53,9 +65,9 @@ diff -ruN a/UI/Keyboard.mm b/UI/Keyboard.mm
  
  
  #if PLATFORM_TVOS
-diff -ruN a/UI/UnityAppController+ViewHandling.mm b/UI/UnityAppController+ViewHandling.mm
---- a/UI/UnityAppController+ViewHandling.mm
-+++ b/UI/UnityAppController+ViewHandling.mm
+diff --color -ruN a/UI/UnityAppController+ViewHandling.mm b/UI/UnityAppController+ViewHandling.mm
+--- a/UI/UnityAppController+ViewHandling.mm	2026-11-13 10:53:43
++++ b/UI/UnityAppController+ViewHandling.mm	2026-11-13 10:53:43
 @@ -100,7 +100,14 @@
  #endif
      _unityView.autoresizingMask     = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -72,9 +84,9 @@ diff -ruN a/UI/UnityAppController+ViewHandling.mm b/UI/UnityAppController+ViewHa
  }
  
  - (void)willTransitionToViewController:(UIViewController*)toController fromViewController:(UIViewController*)fromController
-diff -ruN a/UI/UnityView+Keyboard.mm b/UI/UnityView+Keyboard.mm
---- a/UI/UnityView+Keyboard.mm
-+++ b/UI/UnityView+Keyboard.mm
+diff --color -ruN a/UI/UnityView+Keyboard.mm b/UI/UnityView+Keyboard.mm
+--- a/UI/UnityView+Keyboard.mm	2026-11-13 10:53:43
++++ b/UI/UnityView+Keyboard.mm	2026-11-13 10:53:43
 @@ -95,6 +95,8 @@
  
  - (NSArray*)keyCommands
@@ -84,9 +96,9 @@ diff -ruN a/UI/UnityView+Keyboard.mm b/UI/UnityView+Keyboard.mm
      //keyCommands take control of buttons over UITextView, that's why need to return nil if text input field is active or we have an external keyboard attached AND a first responder
      if ([[KeyboardDelegate Instance] status] == Visible || ([[KeyboardDelegate Instance] hasExternalKeyboard] && [self hasFirstResponderInHeirachy: UnityGetGLView()]))
          return nil;
-diff -ruN a/Unity/Filesystem.mm b/Unity/Filesystem.mm
---- a/Unity/Filesystem.mm
-+++ b/Unity/Filesystem.mm
+diff --color -ruN a/Unity/Filesystem.mm b/Unity/Filesystem.mm
+--- a/Unity/Filesystem.mm	2026-11-13 10:53:43
++++ b/Unity/Filesystem.mm	2026-11-13 10:53:43
 @@ -14,7 +14,15 @@
      static const char* dir = NULL;
      if (dir == NULL)
@@ -104,9 +116,9 @@ diff -ruN a/Unity/Filesystem.mm b/Unity/Filesystem.mm
              dir = AllocCString([[NSBundle mainBundle] bundlePath]);
          else
              dir = AllocCString([[NSBundle bundleWithIdentifier: bundleIdWithData] bundlePath]);
-diff -ruN a/UnityAppController.mm b/UnityAppController.mm
---- a/UnityAppController.mm
-+++ b/UnityAppController.mm
+diff --color -ruN a/UnityAppController.mm b/UnityAppController.mm
+--- a/UnityAppController.mm	2026-11-13 10:53:43
++++ b/UnityAppController.mm	2026-11-13 10:53:43
 @@ -193,7 +193,7 @@
          [audioSession setActive: YES error: nil];
      }

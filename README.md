@@ -102,6 +102,7 @@ env.sh                 shared by the scripts: settings, data copy, icon, signing
 build.sh               patch Unity's trampoline + player, compile the shims (swiftc), retag + patch GameAssembly, link
 package_mac.sh         Mac: Info.plist, data, plugins, icon, signing ("Designed for iPad" wrapper)
 run_mac.sh             Mac: register with LaunchServices and launch; passes BW_* variables on
+run_sim.sh             iOS Simulator (e.g. iPhone Duo): the device app retagged to the simulator, data, launch
 package_device.sh      iPhone: plain app, iOS EOS SDK + proxy, data, signing
 retag_plugins.sh       the game's macOS native plugins -> arm64, platform retagged to iOS
 
@@ -115,6 +116,7 @@ src/                     our code, all Swift (UI in SwiftUI)
   TouchControls.swift    on-screen controls (iPhone; SwiftUI)
   DeviceTuning.swift     texture memory budget, landscape, frame rate, resolution choices
   ExternalDisplay.swift  game on an external display, trackpad on the iPhone (SwiftUI)
+  FoldLayout.swift       iPhone Duo: game above the fold, controls below; slides down for menus when folded
   MouseCursor.swift      mouse in the game's menus; the game's cursor where iOS draws no pointer (SwiftUI)
   plugins/SteamAPI.swift         stand-in steam_api: Steam is not running
   plugins/EOSDeviceIdShim.swift  EOS proxy: creates the Device ID before login (EOSTypes.h: SDK types)
@@ -203,16 +205,27 @@ tools/
   - The cursor is the game's own, its player settings' default cursor. Desktop players hand that texture
     to the OS. The iOS player never loads it, so the shim follows the reference in the player settings,
     has the engine load the texture from the game's data, and draws it at the pointer.
+- **iPhone Duo** (foldable, iOS 27.1): with the inner screen in portrait (fold horizontal), the game sits
+  above the fold and the touch controls below it, folded or flat. Folded (the laptop posture: hinge partly
+  open), the game slides down into the lower half for menus, where it can be touched, and back up for
+  play, when opened flat, or when the software keyboard comes up. The hinge comes from
+  `UIHingeInteraction`, the fold from the screen's division region. While split there is no requested
+  rendering size: Unity turns any requested size portrait while the interface is portrait.
+- **Software keyboard**: the touch controls hide while it is up, so its Done / Cancel buttons can be
+  reached. Done (or Return) also presses Enter: the game sends chat and posts on the Enter key.
 - **Frame rate**: the iOS player runs at 30 fps unless `Application.targetFrameRate` is set (the game
   never sets it) and it honours `QualitySettings.vSyncCount`, which the game's quality levels set to 2.
   iOS always syncs to the display, so vSync is kept off and the frame rate defaults to the display's
   maximum. Unity still lowers it when the device gets hot (30 fps at "serious", 15 at "critical").
 - **Resolution**: the game's own resolution setting gets steps of the current screen's native size
   (100/85/70/50 %). A lower one lowers the view's scale, so the drawable is that size and iOS scales it up
-  with filtering. Moving to or from an external display goes back to that screen's full resolution.
+  with filtering. The choice is saved as that fraction and restored at launch (desktop players save it
+  themselves; the iOS player doesn't). Moving to or from an external display goes back to that screen's
+  full resolution.
 - **Voice chat audio**: while the microphone is on, iOS would route game audio to the earpiece. The
   shim adds the speaker and Bluetooth A2DP options that Unity's iOS player setting would have set.
-- **Orientation**: forced to landscape. The game's iOS player settings carry Unity's portrait default.
+- **Orientation**: forced to landscape (on iPhone Duo, portrait too while the inner screen is open). The
+  game's iOS player settings carry Unity's portrait default.
 
 ### GameAssembly patches
 
@@ -232,7 +245,7 @@ that don't:
 
 ## Runtime options
 
-`run_mac.sh` passes every `BW_*` environment variable to the app. On the iPhone, give them to
+`run_mac.sh` and `run_sim.sh` pass every `BW_*` environment variable to the app. On the iPhone, give them to
 `device/run.py` as `KEY=VALUE` arguments.
 
 | Variable | Effect |
@@ -242,6 +255,7 @@ that don't:
 | `BW_KEEP_ORIENTATION=1` | don't force landscape |
 | `BW_TOUCH_CONTROLS=always\|off` | override when the touch controls are shown |
 | `BW_LOOK_SCALE` | touch look sensitivity (default 1.6) |
+| `BW_IGNORE_CONTROLLERS=1` | treat controllers as absent (e.g. the simulator's own gamepad) |
 
 ## Changing the trampoline
 

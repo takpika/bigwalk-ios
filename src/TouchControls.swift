@@ -138,8 +138,12 @@ enum ControlIcon {
     case glyph(GameGlyph)
 }
 
-/// A press-and-hold button: icon only, centred (the label is for accessibility)
-struct ControlButton: View {
+// ------------------------------------------------------------------ layout
+enum ControlID: CaseIterable { case jump, use, crouch, drop, sit, sprint, waveLeft, waveRight, menu, chat, mute }
+
+struct ControlSpec {
+    var id: ControlID
+    var center: CGPoint
     var size: CGFloat
     var seed: Int
     var fill: Color
@@ -147,30 +151,193 @@ struct ControlButton: View {
     var label: String
     var input: ControlInput
     var mirrored = false
-    @GestureState private var pressed = false
+}
+
+/// Where everything is, for a given area and safe-area insets. Computed once by the drawing (SwiftUI) and
+/// handed to the touch handling (ControlsTouchSurface), so both always agree.
+struct ControlsLayout {
+    static let stickRadius: CGFloat = 60
+    var size = CGSize.zero
+    var buttons: [ControlSpec] = []
+    var stickZone = CGRect.zero      // where a thumb on the left grabs the stick
+    var stickRest = CGPoint.zero     // where the stick sits when idle
+    var lookZone = CGRect.zero       // drag to look
+
+    init(size: CGSize, insets: UIEdgeInsets) {
+        self.size = size
+        let W = size.width, H = size.height
+        let L = insets.left + 18, R = W - insets.right - 18, B = H - max(insets.bottom, 12) - 10, T = insets.top + 12
+        stickZone = CGRect(x: 0, y: H * 0.35, width: W * 0.42, height: H * 0.65)
+        stickRest = CGPoint(x: L + 90, y: B - 90)
+        lookZone = CGRect(x: W * 0.42, y: 0, width: W * 0.58, height: H)
+        func add(_ id: ControlID, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ seed: Int, _ fill: Color, _ icon: ControlIcon,
+                 _ label: String, _ input: ControlInput, mirrored: Bool = false) {
+            buttons.append(ControlSpec(id: id, center: CGPoint(x: x, y: y), size: size, seed: seed, fill: fill, icon: icon,
+                                       label: label, input: input, mirrored: mirrored))
+        }
+        // right thumb cluster: jump big, use / drop / crouch around it
+        add(.jump, R - 62, B - 60, 92, 11, .gameYellow, .symbol("arrow.up"), "Jump", .pad(GCInputButtonA))
+        add(.use, R - 160, B - 40, 72, 23, .gameRed, .symbol("hand.raised.fill"), "Use", .pad(GCInputLeftShoulder))
+        add(.crouch, R - 40, B - 158, 64, 41, .paper, .symbol("arrow.down"), "Crouch", .pad(GCInputButtonB))
+        add(.drop, R - 148, B - 140, 64, 37, .gameBlue, .symbol("arrow.down.to.line"), "Drop", .pad(GCInputRightShoulder))
+        add(.sit, R - 250, B - 38, 64, 53, .paper, .symbol("chair.fill"), "Sit", .key(Int32(UInt8(ascii: "z"))))
+        // left: sprint above the stick, waves at the top corners' inner side
+        add(.sprint, L + 40, B - 225, 70, 59, .gameRed, .symbol("figure.run"), "Sprint", .key(KeyCode.leftShift))
+        add(.waveLeft, L + 40, T + 40, 58, 61, .paper, .symbol("hand.wave.fill"), "Wave left", .pad(GCInputLeftTrigger))
+        add(.waveRight, R - 40, T + 40, 58, 67, .paper, .symbol("hand.wave.fill"), "Wave right", .pad(GCInputRightTrigger), mirrored: true)
+        // top centre: menu / chat / mute (pad Y = mute; the icon follows the voice state)
+        add(.menu, W / 2 + 40, T + 30, 50, 71, .ink, .glyph(.menu), "Menu", .key(KeyCode.escape))
+        add(.chat, W / 2 - 40, T + 30, 50, 73, .ink, .glyph(.chat), "Chat", .key(KeyCode.enter))
+        add(.mute, W / 2 - 120, T + 30, 50, 79, .ink, .glyph(.voiceOn), "Mute", .pad(GCInputButtonY))
+    }
+
+    /// The button under a point (a little larger than drawn, for thumbs)
+    func button(at p: CGPoint) -> ControlSpec? {
+        buttons.filter { hypot(p.x - $0.center.x, p.y - $0.center.y) <= $0.size / 2 + 8 }
+            .min { hypot(p.x - $0.center.x, p.y - $0.center.y) < hypot(p.x - $1.center.x, p.y - $1.center.y) }
+    }
+}
+
+// ------------------------------------------------------------------ state
+final class ControlsModel: ObservableObject {
+    @Published var muted = false
+    /// The container's UIKit safe-area insets, over the controls' area (as the UIKit controls used: SwiftUI's
+    /// own insets differ, e.g. on the left in landscape)
+    @Published var insets = UIEdgeInsets.zero
+    @Published var pressed = Set<ControlID>()
+    @Published var stick: (origin: CGPoint, knob: CGPoint)?   // nil: at rest
+}
+
+// ------------------------------------------------------------------ touches
+/// One multi-touch surface under the drawing: each finger goes to a button, the stick or the look area by
+/// where it lands, independently of the others. (Separate SwiftUI gestures don't share fingers reliably: a
+/// lone touch on a button went unrecognized unless another finger was already on the stick.)
+final class ControlsTouchSurface: UIView {
+    private enum Role { case button(ControlSpec), stick(origin: CGPoint), look(last: CGPoint) }
+    private var roles: [ObjectIdentifier: Role] = [:]
+    private let model: ControlsModel
+    private static let lookScale = Float(getenv("BW_LOOK_SCALE").map { atof($0) } ?? 1.6)
+
+    init(model: ControlsModel) {
+        self.model = model
+        super.init(frame: .zero)
+        isMultipleTouchEnabled = true
+        backgroundColor = .clear
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        NSLog("[shim] touch controls: surface %@, layout for %@, insets %@", NSCoder.string(for: bounds),
+              NSCoder.string(for: layout.size), NSCoder.string(for: model.insets))
+    }
+
+    /// Exactly what is drawn (set by ControlsView through ControlsTouchArea)
+    var layout = ControlsLayout(size: .zero, insets: .zero)
+    private var stickTaken: Bool { roles.values.contains { if case .stick = $0 { return true }; return false } }
+    private var lookTaken: Bool { roles.values.contains { if case .look = $0 { return true }; return false } }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        let layout = self.layout
+        for t in touches {
+            let p = t.location(in: self)
+            if let b = layout.button(at: p) {
+                roles[ObjectIdentifier(t)] = .button(b)
+                if !model.pressed.contains(b.id) { b.input.send(true) }
+                model.pressed.insert(b.id)
+            } else if layout.stickZone.contains(p), !stickTaken {
+                roles[ObjectIdentifier(t)] = .stick(origin: p)
+                model.stick = (p, p)
+            } else if layout.lookZone.contains(p), !lookTaken {
+                roles[ObjectIdentifier(t)] = .look(last: p)
+            }
+        }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        for t in touches {
+            let p = t.location(in: self)
+            switch roles[ObjectIdentifier(t)] {
+            case .stick(let o):
+                let r = ControlsLayout.stickRadius
+                var dx = p.x - o.x, dy = p.y - o.y
+                let d = hypot(dx, dy)
+                if d > r { dx *= r / d; dy *= r / d }
+                model.stick = (o, CGPoint(x: o.x + dx, y: o.y + dy))
+                if #available(iOS 17.0, *) { VirtualPad.stick(CGPoint(x: dx / r, y: -dy / r)) }   // up = +y for the pad
+            case .look(let last):
+                InputShim.addMouseDelta(Float(p.x - last.x) * Self.lookScale, -Float(p.y - last.y) * Self.lookScale)
+                roles[ObjectIdentifier(t)] = .look(last: p)
+            default: break
+            }
+        }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { end(touches) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { end(touches) }
+
+    private func end(_ touches: Set<UITouch>) {
+        for t in touches { release(roles.removeValue(forKey: ObjectIdentifier(t))) }
+    }
+
+    private func release(_ role: Role?) {
+        switch role {
+        case .button(let b):
+            let stillHeld = roles.values.contains { if case .button(let o) = $0 { return o.id == b.id }; return false }
+            if !stillHeld { b.input.send(false); model.pressed.remove(b.id) }
+        case .stick:
+            model.stick = nil
+            if #available(iOS 17.0, *) { VirtualPad.stick(.zero) }
+        default: break
+        }
+    }
+
+    /// Lets go of everything (the controls are being hidden)
+    func cancelAll() {
+        let held = roles.values
+        roles.removeAll()
+        held.forEach(release)
+    }
+}
+
+struct ControlsTouchArea: UIViewRepresentable {
+    let surface: ControlsTouchSurface
+    let layout: ControlsLayout
+    func makeUIView(context: Context) -> ControlsTouchSurface { surface.layout = layout; return surface }
+    func updateUIView(_ view: ControlsTouchSurface, context: Context) { view.layout = layout }
+}
+
+// ------------------------------------------------------------------ drawing
+/// A button's face: icon only, centred (the label is for accessibility)
+struct ControlButton: View {
+    var spec: ControlSpec
+    var pressed: Bool
+    var muted: Bool
 
     var body: some View {
         ZStack {
-            BlobFace(seed: seed, fill: fill, line: 3.5).padding(3)
-            iconView.scaleEffect(x: mirrored ? -1 : 1, y: 1)
+            BlobFace(seed: spec.seed, fill: spec.fill, line: 3.5).padding(3)
+            iconView.scaleEffect(x: spec.mirrored ? -1 : 1, y: 1)
         }
-        .frame(width: size, height: size)
-        .contentShape(Circle())
+        .frame(width: spec.size, height: spec.size)
         .scaleEffect(pressed ? 0.9 : 1)
         .opacity(pressed ? 1 : 0.82)
         .animation(.easeOut(duration: 0.06), value: pressed)
-        .gesture(DragGesture(minimumDistance: 0).updating($pressed) { _, state, _ in state = true })
-        .onChange(of: pressed) { input.send($0) }
-        .accessibilityLabel(label)
+        .accessibilityLabel(spec.label)
     }
 
-    private var ink: Color { fill == .ink ? .paper : .ink }
+    private var ink: Color { spec.fill == .ink ? .paper : .ink }
+
+    private var icon: ControlIcon {
+        if spec.id == .mute { return .glyph(muted ? .voiceMuted : .voiceOn) }
+        return spec.icon
+    }
 
     @ViewBuilder private var iconView: some View {
         switch icon {
         case .glyph(let g) where GameGlyph.available:
             Text(String(UnicodeScalar(g.rawValue).map(Character.init) ?? " "))
-                .font(.custom(GameGlyph.fontName, size: size * 0.52))
+                .font(.custom(GameGlyph.fontName, size: spec.size * 0.52))
                 .foregroundColor(ink)
         case .glyph(let g):
             symbol(g.symbol)
@@ -180,93 +347,35 @@ struct ControlButton: View {
     }
 
     private func symbol(_ name: String) -> some View {
-        Image(systemName: name).font(.system(size: size * 0.38, weight: .heavy)).foregroundColor(ink)
+        Image(systemName: name).font(.system(size: spec.size * 0.38, weight: .heavy)).foregroundColor(ink)
     }
-}
-
-/// Analog stick: the base appears where the thumb lands inside its zone (left side of the screen)
-struct StickView: View {
-    var rest: CGPoint   // where the base sits when idle, in the zone
-    @GestureState private var drag: (origin: CGPoint, knob: CGPoint)? = nil
-    private let radius: CGFloat = 60
-
-    var body: some View {
-        let origin = drag?.origin ?? rest, knob = drag?.knob ?? rest
-        ZStack(alignment: .topLeading) {
-            Color.clear.contentShape(Rectangle())
-            BlobFace(seed: 7, fill: Color.paper.opacity(0.35), line: 4, shadow: false)
-                .frame(width: 140, height: 140).position(origin)
-            BlobFace(seed: 3, fill: .gameYellow, line: 3.5)
-                .frame(width: 64, height: 64).position(knob)
-        }
-        .opacity(0.85)
-        .gesture(DragGesture(minimumDistance: 0).updating($drag) { value, state, _ in
-            let o = value.startLocation
-            var dx = value.location.x - o.x, dy = value.location.y - o.y
-            let d = hypot(dx, dy)
-            if d > radius { dx *= radius / d; dy *= radius / d }
-            state = (o, CGPoint(x: o.x + dx, y: o.y + dy))
-            if #available(iOS 17.0, *) { VirtualPad.stick(CGPoint(x: dx / radius, y: -dy / radius)) }   // up = +y for the pad
-        })
-        .onChange(of: drag == nil) { released in
-            if released, #available(iOS 17.0, *) { VirtualPad.stick(.zero) }
-        }
-    }
-}
-
-/// Right side: drag to look (sent like mouse movement)
-struct LookArea: View {
-    @GestureState private var last = CGSize.zero
-    private static let scale = Float(getenv("BW_LOOK_SCALE").map { atof($0) } ?? 1.6)
-
-    var body: some View {
-        Color.clear.contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).updating($last) { value, state, _ in
-                let dx = value.translation.width - state.width, dy = value.translation.height - state.height
-                InputShim.addMouseDelta(Float(dx) * Self.scale, -Float(dy) * Self.scale)
-                state = value.translation
-            })
-    }
-}
-
-final class ControlsModel: ObservableObject {
-    @Published var muted = false
 }
 
 struct ControlsView: View {
     @ObservedObject var model: ControlsModel
+    let surface: ControlsTouchSurface
 
     var body: some View {
         GeometryReader { geo in
-            let s = geo.safeAreaInsets, W = geo.size.width, H = geo.size.height
-            let L = s.leading + 18, R = W - s.trailing - 18, B = H - max(s.bottom, 12) - 10, T = s.top + 12
-            let stickTop = H * 0.35
+            let layout = ControlsLayout(size: geo.size, insets: model.insets)
+            let origin = model.stick?.origin ?? layout.stickRest, knob = model.stick?.knob ?? layout.stickRest
             ZStack(alignment: .topLeading) {
-                LookArea().frame(width: W * 0.58, height: H).offset(x: W * 0.42)
-                StickView(rest: CGPoint(x: L + 90, y: B - 90 - stickTop))
-                    .frame(width: W * 0.42, height: H * 0.65).offset(y: stickTop)
-                // right thumb cluster: jump big, use / drop / crouch around it
-                button(92, 11, .gameYellow, .symbol("arrow.up"), "Jump", .pad(GCInputButtonA)).position(x: R - 62, y: B - 60)
-                button(72, 23, .gameRed, .symbol("hand.raised.fill"), "Use", .pad(GCInputLeftShoulder)).position(x: R - 160, y: B - 40)
-                button(64, 41, .paper, .symbol("arrow.down"), "Crouch", .pad(GCInputButtonB)).position(x: R - 40, y: B - 158)
-                button(64, 37, .gameBlue, .symbol("arrow.down.to.line"), "Drop", .pad(GCInputRightShoulder)).position(x: R - 148, y: B - 140)
-                button(64, 53, .paper, .symbol("chair.fill"), "Sit", .key(Int32(UInt8(ascii: "z")))).position(x: R - 250, y: B - 38)
-                // left: sprint above the stick, waves at the top corners' inner side
-                button(70, 59, .gameRed, .symbol("figure.run"), "Sprint", .key(KeyCode.leftShift)).position(x: L + 40, y: B - 225)
-                button(58, 61, .paper, .symbol("hand.wave.fill"), "Wave left", .pad(GCInputLeftTrigger)).position(x: L + 40, y: T + 40)
-                button(58, 67, .paper, .symbol("hand.wave.fill"), "Wave right", .pad(GCInputRightTrigger), mirrored: true).position(x: R - 40, y: T + 40)
-                // top centre: menu / chat / mute (pad Y = mute; the icon follows the voice state)
-                button(50, 71, .ink, .glyph(.menu), "Menu", .key(KeyCode.escape)).position(x: W / 2 + 40, y: T + 30)
-                button(50, 73, .ink, .glyph(.chat), "Chat", .key(KeyCode.enter)).position(x: W / 2 - 40, y: T + 30)
-                button(50, 79, .ink, .glyph(model.muted ? .voiceMuted : .voiceOn), "Mute", .pad(GCInputButtonY)).position(x: W / 2 - 120, y: T + 30)
+                ControlsTouchArea(surface: surface, layout: layout)
+                    .frame(width: geo.size.width, height: geo.size.height)
+                Group {
+                    // analog stick: the base appears where the thumb lands
+                    BlobFace(seed: 7, fill: Color.paper.opacity(0.35), line: 4, shadow: false)
+                        .frame(width: 140, height: 140).position(origin).opacity(0.85)
+                    BlobFace(seed: 3, fill: .gameYellow, line: 3.5)
+                        .frame(width: 64, height: 64).position(knob).opacity(0.85)
+                    ForEach(layout.buttons, id: \.id) { spec in
+                        ControlButton(spec: spec, pressed: model.pressed.contains(spec.id), muted: model.muted).position(spec.center)
+                    }
+                }
+                .allowsHitTesting(false)   // touches: ControlsTouchSurface
             }
         }
         .ignoresSafeArea()
-    }
-
-    private func button(_ size: CGFloat, _ seed: Int, _ fill: Color, _ icon: ControlIcon, _ label: String,
-                        _ input: ControlInput, mirrored: Bool = false) -> some View {
-        ControlButton(size: size, seed: seed, fill: fill, icon: icon, label: label, input: input, mirrored: mirrored)
     }
 }
 
@@ -277,30 +386,61 @@ enum TouchControls {
     private static var lastInput = InputKind.none
     private static var externalDisplay = false   // ExternalDisplay.swift: the game is on another screen
     private static let model = ControlsModel()
+    private static let surface = ControlsTouchSurface(model: model)
     private static var host: UIHostingController<ControlsView>?
 
     static func noteInput(_ kind: InputKind) { lastInput = kind }
 
-    private static var shown: Bool { host.map { !$0.view.isHidden } ?? false }
+    private static var shown = false
 
     private static func build() -> UIHostingController<ControlsView>? {
         if let host { return host }
         // on the iPhone, also while the game is on an external display: the view controller's view (the container
         // of Unity's view; trampoline UnityAppController+ViewHandling.mm)
         guard let parent = UnityGetGLViewController()?.view ?? UnityGetGLView()?.superview else { return nil }
-        let h = UIHostingController(rootView: ControlsView(model: model))
+        let h = UIHostingController(rootView: ControlsView(model: model, surface: surface))
         h.view.backgroundColor = .clear
         h.view.isMultipleTouchEnabled = true
-        h.view.frame = parent.bounds
-        h.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         h.view.isHidden = true
         parent.addSubview(h.view)
         host = h
+        place(h.view)
         return h
     }
 
-    private static var hasPhysicalController: Bool {
-        GCController.controllers().contains { c in
+    /// The whole screen, or the lower half of a foldable in the laptop posture (FoldLayout.swift)
+    private static func place(_ view: UIView) {
+        guard let parent = view.superview else { return }
+        if let area = FoldLayout.controlsArea {
+            view.autoresizingMask = []
+            view.frame = area
+        } else {
+            view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.frame = parent.bounds
+        }
+    }
+
+    /// The container's safe-area insets over the controls' area
+    private static func updateInsets() {
+        guard let view = host?.view, let parent = view.superview else { return }
+        let p = parent.safeAreaInsets, b = parent.bounds, f = view.frame
+        let insets = UIEdgeInsets(top: max(0, p.top - f.minY), left: max(0, p.left - f.minX),
+                                  bottom: max(0, f.maxY - (b.height - p.bottom)), right: max(0, f.maxX - (b.width - p.right)))
+        if model.insets != insets { model.insets = insets }
+    }
+
+    /// The controls' area changed (FoldLayout.swift)
+    static func layoutChanged() {
+        if let view = host?.view { place(view) }
+        evaluate()
+    }
+
+    /// BW_IGNORE_CONTROLLERS=1: as if none were connected (e.g. the simulator's own gamepad)
+    private static let ignoreControllers = getenv("BW_IGNORE_CONTROLLERS") != nil
+
+    static var hasPhysicalController: Bool {
+        if ignoreControllers { return false }
+        return GCController.controllers().contains { c in
             if #available(iOS 17.0, *), c === VirtualPad.pad?.controller { return false }
             return c.productCategory != "Touch Controller" && c.extendedGamepad != nil
         }
@@ -308,6 +448,7 @@ enum TouchControls {
 
     /// Releases everything the controls may hold (no stuck keys or buttons)
     private static func releaseAll() {
+        surface.cancelAll()
         for element in [GCInputButtonA, GCInputButtonB, GCInputButtonY, GCInputLeftShoulder, GCInputRightShoulder,
                         GCInputLeftTrigger, GCInputRightTrigger] { ControlInput.pad(element).send(false) }
         for key in [Int32(UInt8(ascii: "z")), KeyCode.leftShift, KeyCode.escape, KeyCode.enter] { InputShim.setKey(key, false) }
@@ -317,16 +458,25 @@ enum TouchControls {
     @available(iOS 17.0, *)
     private static func setShown(_ show: Bool) {
         guard let host = build(), shown != show else { return }
+        shown = show
+        let view = host.view!
         if show {
             VirtualPad.connect()
             InputShim.setTouchMouseSimulation(false)
-            host.view.superview?.bringSubviewToFront(host.view)
+            view.superview?.bringSubviewToFront(view)
+            updateInsets()
+            if view.isHidden { view.alpha = 0; view.isHidden = false }
         } else {
             releaseAll()
             VirtualPad.disconnect()
             InputShim.setTouchMouseSimulation(!externalDisplay)   // with the game on an external display the iPhone's touches never reach it
         }
-        host.view.isHidden = !show
+        // fade (the game may be sliding in or out under the controls, FoldLayout.swift)
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState]) {
+            view.alpha = show ? 1 : 0
+        } completion: { _ in
+            if !shown { view.isHidden = true }
+        }
     }
 
     private static func evaluate() {
@@ -336,11 +486,13 @@ enum TouchControls {
         case "off": want = false
         case "always": want = true
         default:
-            if externalDisplay { want = !hasPhysicalController && InputShim.cursorLocked }   // menus: the trackpad (ExternalDisplay.swift)
+            if externalDisplay || FoldLayout.controlsArea != nil {   // menus: the trackpad (ExternalDisplay.swift) / the game itself (FoldLayout.swift)
+                want = !hasPhysicalController && InputShim.cursorLocked
+            }
             else { want = lastInput == .touch && !hasPhysicalController && InputShim.cursorLocked }
         }
-        setShown(want)
-        if want { updateMuteIcon() }
+        setShown(want && !SoftwareKeyboard.visible)   // typing: the input bar's buttons must be reachable
+        if want { updateInsets(); updateMuteIcon() }
     }
 
     // The voice chat component: WorldManager.instance.dissonanceComms (only while in a world). Read

@@ -286,6 +286,7 @@ enum InputShim {
         view.addGestureRecognizer(PointerObserver())
         installPresses(view)
         TouchControls.attach(to: view)
+        FoldLayout.attach(to: view)
         ExternalDisplay.register(with: vc)
         MouseCursor.start()
         installPointerLock(vc)
@@ -314,6 +315,7 @@ enum InputShim {
             appActive = true
             if cursorLocked { applyMacCursorLock(true) }
         }
+        SoftwareKeyboard.start()
         installAppKitMonitor()
         if let kb = GCKeyboard.coalesced { hook(keyboard: kb) }
         GCMouse.mice().forEach { hook(mouse: $0) }
@@ -351,4 +353,29 @@ private final class PointerObserver: UIGestureRecognizer {
     override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent) { apply(t, e, ended: true); state = .failed }
     override func canPrevent(_ g: UIGestureRecognizer) -> Bool { false }
     override func canBePrevented(by g: UIGestureRecognizer) -> Bool { false }
+}
+
+/// Whether the software keyboard is on screen, judged by how much of the screen it covers: with a hardware
+/// keyboard iOS still announces a "keyboard" (a small bar, or nothing visible at all). The touch controls
+/// hide while it is up (they would cover the input bar's buttons), and on a foldable the game stays above it.
+enum SoftwareKeyboard {
+    private(set) static var visible = false
+
+    fileprivate static func start() {
+        let nc = NotificationCenter.default
+        nc.addObserver(forName: UIResponder.keyboardWillChangeFrameNotification, object: nil, queue: .main) { n in
+            let frame = (n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .zero
+            let screen = (n.object as? UIScreen ?? UnityGetGLView()?.window?.screen ?? UIScreen.main).bounds
+            visible = frame.intersection(screen).height > 150
+        }
+        nc.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { _ in visible = false }
+    }
+}
+
+/// The software keyboard's input was confirmed (Done button / Return; trampoline Keyboard.mm). The desktop
+/// game sends a chat message or a post on the Enter key, not on the keyboard's "done" status: press it.
+@_cdecl("ShimKeyboardSubmitted")
+public func shimKeyboardSubmitted() {
+    InputShim.setKey(KeyCode.enter, true)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { InputShim.setKey(KeyCode.enter, false) }   // held for a few frames
 }

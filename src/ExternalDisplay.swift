@@ -111,10 +111,13 @@ enum ExternalDisplay {
     /// on the iPhone, not on the non-interactive external screen.
     static var keyboardHostView: UIView? { phone?.view ?? UnityGetGLView() }
 
+    /// The game is on an external display
+    static var isActive: Bool { window != nil }
+
     // The game's resolution setting belongs to the screen it was chosen on (aspect included): when the game
     // moves to another screen, render at that screen's full resolution again (lower steps are offered for
     // it in the settings, DeviceTuning.swift).
-    private static func useFullResolution(_ gl: UIView, _ screen: UIScreen) {
+    static func useFullResolution(_ gl: UIView, _ screen: UIScreen) {
         var rate = BWRefreshRate(numerator: UInt32(screen.maximumFramesPerSecond), denominator: 1)
         Engine_SetResolution(Int32((gl.bounds.width * screen.nativeScale).rounded()), Int32((gl.bounds.height * screen.nativeScale).rounded()),
                              1 /* FullScreenWindow */, &rate)

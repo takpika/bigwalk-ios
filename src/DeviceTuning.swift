@@ -34,6 +34,7 @@ enum DeviceTuning {
     static func start() {
         forceLandscape()
         enforceMipLimit()
+        restoreResolution()
     }
 
     // ------------------------------------------------------------------ orientation
@@ -92,14 +93,61 @@ enum DeviceTuning {
         if !isMac {   // a Mac window has the desktop's real choices
             Icall.add("UnityEngine.Screen::get_resolutions_Injected", getResolutions)
             setResolution = Icall.wrap("UnityEngine.Screen::SetResolution_Injected") { w, h, mode, rate in
-                if let view = UnityGetGLView(), view.bounds.width > 0, w > 0 {
-                    let native = (view.window?.screen ?? UIScreen.main).nativeScale
-                    let points = max(view.bounds.width, view.bounds.height)
-                    view.contentScaleFactor = min(max(CGFloat(max(w, h)) / points, 0.25), native)
-                }
-                DeviceTuning.setResolution?(w, h, mode, rate)
+                DeviceTuning.gameSetResolution(w, h, mode, rate)
             }
         }
+    }
+
+    // ------------------------------------------------------------------ resolution
+    // The game's settings offer Screen.resolutions: steps of the screen the game is on (fractions of its
+    // native resolution). A chosen one is kept as that fraction: rendered through the view's
+    // contentScaleFactor, in the shape of the area the game is in now (the game re-applies its size after the
+    // area changed shape, e.g. the foldable's split or rotation, which would otherwise squash the picture),
+    // and saved: desktop players save it themselves (the game relies on that), the iOS player doesn't.
+    private static let steps: [CGFloat] = [0.5, 0.7, 0.85, 1.0]   // ascending, like Unity's list
+    private static let savedFractionKey = "BWResolutionFraction"
+
+    /// Pixels of an area at a scale: the same rounding for the offered sizes and the applied ones, so the
+    /// game finds its choice in the list (2556x1179, not 1180)
+    private static func pixels(_ size: CGSize, _ scale: CGFloat) -> (Int32, Int32) {
+        (Int32((size.width * scale).rounded()), Int32((size.height * scale).rounded()))
+    }
+
+    private static func nativeScale(_ view: UIView) -> CGFloat { (view.window?.screen ?? UIScreen.main).nativeScale }
+
+    /// Renders the game at `fraction` of the native resolution
+    private static func apply(fraction: CGFloat, to view: UIView, mode: Int32, rate: UnsafePointer<BWRefreshRate>?) {
+        let scale = nativeScale(view) * fraction
+        view.contentScaleFactor = scale
+        if FoldLayout.controlsArea != nil {   // split: no requested size (FoldLayout.swift), the scale is enough
+            setResolution?(0, 0, mode, rate)
+            return
+        }
+        let (w, h) = pixels(view.bounds.size, scale)
+        setResolution?(w, h, mode, rate)
+    }
+
+    fileprivate static func gameSetResolution(_ w: Int32, _ h: Int32, _ mode: Int32, _ rate: UnsafePointer<BWRefreshRate>?) {
+        guard let view = UnityGetGLView(), view.bounds.width > 0, view.bounds.height > 0, w > 0, h > 0 else {
+            setResolution?(w, h, mode, rate)
+            return
+        }
+        let longSide = max(view.bounds.width, view.bounds.height) * nativeScale(view)
+        var fraction = min(max(CGFloat(max(w, h)) / longSide, 0.25), 1)
+        if let step = steps.first(where: { abs($0 - fraction) < 0.01 }) { fraction = step }   // one of ours
+        NSLog("[shim] SetResolution %dx%d from the game: %.0f%%", w, h, fraction * 100)
+        UserDefaults.standard.set(Double(fraction), forKey: savedFractionKey)
+        apply(fraction: fraction, to: view, mode: mode, rate: rate)
+    }
+
+    /// The saved choice, once the view exists (DeviceTuning.start)
+    private static func restoreResolution() {
+        guard !isMac, let view = UnityGetGLView(), view.bounds.width > 0 else { return }
+        let fraction = CGFloat(UserDefaults.standard.double(forKey: savedFractionKey))
+        guard fraction > 0, fraction < 0.999 else { return }
+        NSLog("[shim] restoring the resolution: %.0f%%", fraction * 100)
+        var rate = BWRefreshRate(numerator: UInt32((view.window?.screen ?? UIScreen.main).maximumFramesPerSecond), denominator: 1)
+        apply(fraction: fraction, to: view, mode: 1 /* FullScreenWindow */, rate: &rate)
     }
 
     // Screen.resolutions: Unity's BlittableArrayWrapper { data, size, mode }; mode 2 = native memory the
@@ -111,16 +159,16 @@ enum DeviceTuning {
         let view = UnityGetGLView()
         let screen = view?.window?.screen ?? UIScreen.main
         let points = view?.bounds.size ?? UIScreen.main.bounds.size
-        let w = Double(max(points.width, points.height) * screen.nativeScale), h = Double(min(points.width, points.height) * screen.nativeScale)
-        let hz = Int32(screen.maximumFramesPerSecond)
-        for (i, step) in [0.5, 0.7, 0.85, 1.0].enumerated() {   // ascending, like Unity's list
-            let e = resolutionList + i * 4
-            e[0] = Int32((w * step / 2).rounded()) * 2
-            e[1] = Int32((h * step / 2).rounded()) * 2
-            e[2] = hz
+        let landscape = CGSize(width: max(points.width, points.height), height: min(points.width, points.height))
+        for (i, step) in DeviceTuning.steps.enumerated() {
+            let (w, h) = DeviceTuning.pixels(landscape, screen.nativeScale * step)
+            let e = DeviceTuning.resolutionList + i * 4
+            e[0] = w
+            e[1] = h
+            e[2] = Int32(screen.maximumFramesPerSecond)
             e[3] = 1
         }
-        out.storeBytes(of: RawPtr(resolutionList), as: RawPtr.self)
+        out.storeBytes(of: RawPtr(DeviceTuning.resolutionList), as: RawPtr.self)
         out.storeBytes(of: Int32(4), toByteOffset: 8, as: Int32.self)
         out.storeBytes(of: Int32(2), toByteOffset: 12, as: Int32.self)
     }
