@@ -1,0 +1,101 @@
+# XcodeGen spec for BigWalk.xcodeproj (`xcodegen` regenerates it; the generated project is committed, so
+# opening it needs no XcodeGen). Unity's player and the game are prepared by tools/prepare_player.sh (first
+# build phase) and carried into the app by tools/xcode_embed.sh (last build phase); our Swift code builds
+# as an ordinary app target.
+name: BigWalk
+options:
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+configFiles:
+  Debug: xcode/BigWalk.xcconfig
+  Release: xcode/BigWalk.xcconfig
+targets:
+  BigWalk:
+    type: application
+    platform: iOS
+    sources:
+      - path: src
+        excludes:
+          - "plugins/**"
+      - path: xcode
+        buildPhase: none
+      - path: README.md
+        buildPhase: none
+    settings:
+      base:
+        PRODUCT_NAME: BigWalk
+        INFOPLIST_FILE: xcode/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: xcode/BigWalk.entitlements
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.0"
+        SWIFT_OBJC_BRIDGING_HEADER: src/Bridge.h
+        PRODUCT_MODULE_NAME: BigWalkShim
+        SUPPORTED_PLATFORMS: iphoneos
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ARCHS: arm64
+        ENABLE_BITCODE: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        DEAD_CODE_STRIPPING: YES
+        ENABLE_DEBUG_DYLIB: NO   # one executable, as with build.sh (Unity is handed its Mach-O header)
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/build/player
+        LD_RUNPATH_SEARCH_PATHS: "@executable_path/Frameworks"
+        OTHER_LDFLAGS:
+          - -ObjC
+          - $(SRCROOT)/build/player/libUnityPlayer.a
+          - $(SRCROOT)/build/player/libiPhone-lib.a
+          - $(SRCROOT)/build/player/baselib.a
+          - -framework GameAssembly
+          - -liconv
+          - -lz
+          - -lc++
+          - -framework AVFoundation
+          - -framework AudioToolbox
+          - -framework AVKit
+          - -framework CFNetwork
+          - -framework CoreGraphics
+          - -framework CoreMedia
+          - -framework CoreMotion
+          - -framework CoreVideo
+          - -framework CoreText
+          - -framework CoreLocation
+          - -framework GameController
+          - -framework Metal
+          - -framework MetalKit
+          - -framework QuartzCore
+          - -framework Security
+          - -framework SystemConfiguration
+          - -framework MediaToolbox
+          - -framework ReplayKit
+          - -framework StoreKit
+          - -framework UserNotifications
+          - -framework AdSupport
+          - -framework GameKit
+          - -framework CoreHaptics
+          - -framework CoreServices
+          - -framework UniformTypeIdentifiers
+    preBuildScripts:
+      - name: Prepare Unity player and game
+        script: '"$SRCROOT/tools/prepare_player.sh"'
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(SRCROOT)/build/player/libUnityPlayer.a
+          - $(SRCROOT)/build/player/GameAssembly.framework/GameAssembly
+    postBuildScripts:
+      - name: Embed player, plugins, EOS and data
+        script: '"$SRCROOT/tools/xcode_embed.sh"'
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)   # after Xcode wrote Info.plist (the icon's keys go into it)
+schemes:
+  BigWalk:
+    build:
+      targets:
+        BigWalk: all
+    run:
+      config: Debug

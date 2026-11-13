@@ -1,0 +1,478 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		074DAAE54293DD9A2E01B753 /* MouseCursor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 801A1BC63E2900C66F8919FD /* MouseCursor.swift */; };
+		2DD4215C4BFDCD2C438B6A60 /* InputShim.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA156640D7BCD538BD13A2EA /* InputShim.swift */; };
+		48A31EFD887C9F3B603BB552 /* TouchControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8131E907D0785238F87DE8EF /* TouchControls.swift */; };
+		8044B1451B451FA40C675374 /* Shims.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA9E1E995EA69A621795189F /* Shims.swift */; };
+		B2F390A124CDE223212E040F /* FoldLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FD9643A38FB4305324C4C88 /* FoldLayout.swift */; };
+		C3911FD458834946F82C5F4B /* Il2Cpp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F2A53E9AD42684ACDF58A53 /* Il2Cpp.swift */; };
+		E2B4B8A435A3E21F12CC1FEF /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4C107F3F3C1C4F94C46FCBA /* main.swift */; };
+		F3E20184825A210A55FAD7A1 /* DeviceTuning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E0AA3516BA5744F69D193EF /* DeviceTuning.swift */; };
+		F952D833707DF443238BE714 /* ExternalDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61B4D5E7E4013FB7B629B522 /* ExternalDisplay.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0C83EED0A01982B2B4DEBCD6 /* Local.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Local.xcconfig; sourceTree = "<group>"; };
+		0FC4D3DBC7CBE8FD6AC51435 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		1903D04E4354FF4ED6889255 /* Bridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Bridge.h; sourceTree = "<group>"; };
+		1BC0F1C8BC886C94AA189407 /* BigWalk.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = BigWalk.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3F2A53E9AD42684ACDF58A53 /* Il2Cpp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Il2Cpp.swift; sourceTree = "<group>"; };
+		4E0AA3516BA5744F69D193EF /* DeviceTuning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceTuning.swift; sourceTree = "<group>"; };
+		61B4D5E7E4013FB7B629B522 /* ExternalDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalDisplay.swift; sourceTree = "<group>"; };
+		801A1BC63E2900C66F8919FD /* MouseCursor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MouseCursor.swift; sourceTree = "<group>"; };
+		8131E907D0785238F87DE8EF /* TouchControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchControls.swift; sourceTree = "<group>"; };
+		8FD9643A38FB4305324C4C88 /* FoldLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoldLayout.swift; sourceTree = "<group>"; };
+		9EB33E15AFF1BA05D3D27C9D /* BigWalk.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = BigWalk.xcconfig; sourceTree = "<group>"; };
+		C4C107F3F3C1C4F94C46FCBA /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		D1E7778133343F36EAC94D0B /* BigWalk.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BigWalk.entitlements; sourceTree = "<group>"; };
+		D26C74CB30765221B52BE28C /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		EA156640D7BCD538BD13A2EA /* InputShim.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputShim.swift; sourceTree = "<group>"; };
+		FA9E1E995EA69A621795189F /* Shims.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shims.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		165AFEA581BC3DEEA6FF78B6 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				1BC0F1C8BC886C94AA189407 /* BigWalk.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		9C1869C7B334B1223049D1BF = {
+			isa = PBXGroup;
+			children = (
+				D26C74CB30765221B52BE28C /* README.md */,
+				C68BF3DFA6C2A4D63C1627FF /* src */,
+				9D44BA1A95EAB44DF79CEEE8 /* xcode */,
+				165AFEA581BC3DEEA6FF78B6 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		9D44BA1A95EAB44DF79CEEE8 /* xcode */ = {
+			isa = PBXGroup;
+			children = (
+				D1E7778133343F36EAC94D0B /* BigWalk.entitlements */,
+				9EB33E15AFF1BA05D3D27C9D /* BigWalk.xcconfig */,
+				0FC4D3DBC7CBE8FD6AC51435 /* Info.plist */,
+				0C83EED0A01982B2B4DEBCD6 /* Local.xcconfig */,
+			);
+			path = xcode;
+			sourceTree = "<group>";
+		};
+		C68BF3DFA6C2A4D63C1627FF /* src */ = {
+			isa = PBXGroup;
+			children = (
+				1903D04E4354FF4ED6889255 /* Bridge.h */,
+				4E0AA3516BA5744F69D193EF /* DeviceTuning.swift */,
+				61B4D5E7E4013FB7B629B522 /* ExternalDisplay.swift */,
+				8FD9643A38FB4305324C4C88 /* FoldLayout.swift */,
+				3F2A53E9AD42684ACDF58A53 /* Il2Cpp.swift */,
+				EA156640D7BCD538BD13A2EA /* InputShim.swift */,
+				C4C107F3F3C1C4F94C46FCBA /* main.swift */,
+				801A1BC63E2900C66F8919FD /* MouseCursor.swift */,
+				FA9E1E995EA69A621795189F /* Shims.swift */,
+				8131E907D0785238F87DE8EF /* TouchControls.swift */,
+			);
+			path = src;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F4132DB47EB5354A34EE09D1 /* BigWalk */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6E85A0F108387667CFAE54EF /* Build configuration list for PBXNativeTarget "BigWalk" */;
+			buildPhases = (
+				9D03607DEC87B2C6A46E5295 /* Prepare Unity player and game */,
+				068F37CEC20884835E749133 /* Sources */,
+				AA8C687F111D50C56A21BCE7 /* Embed player, plugins, EOS and data */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BigWalk;
+			packageProductDependencies = (
+			);
+			productName = BigWalk;
+			productReference = 1BC0F1C8BC886C94AA189407 /* BigWalk.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F413C25E0E860A0A6B81A17E /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					F4132DB47EB5354A34EE09D1 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 0C98D39D5B94C0528FE1C695 /* Build configuration list for PBXProject "BigWalk" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 9C1869C7B334B1223049D1BF;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 165AFEA581BC3DEEA6FF78B6 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F4132DB47EB5354A34EE09D1 /* BigWalk */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		9D03607DEC87B2C6A46E5295 /* Prepare Unity player and game */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Prepare Unity player and game";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/build/player/libUnityPlayer.a",
+				"$(SRCROOT)/build/player/GameAssembly.framework/GameAssembly",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/tools/prepare_player.sh\"";
+		};
+		AA8C687F111D50C56A21BCE7 /* Embed player, plugins, EOS and data */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Embed player, plugins, EOS and data";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/tools/xcode_embed.sh\"";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		068F37CEC20884835E749133 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F3E20184825A210A55FAD7A1 /* DeviceTuning.swift in Sources */,
+				F952D833707DF443238BE714 /* ExternalDisplay.swift in Sources */,
+				B2F390A124CDE223212E040F /* FoldLayout.swift in Sources */,
+				C3911FD458834946F82C5F4B /* Il2Cpp.swift in Sources */,
+				2DD4215C4BFDCD2C438B6A60 /* InputShim.swift in Sources */,
+				074DAAE54293DD9A2E01B753 /* MouseCursor.swift in Sources */,
+				8044B1451B451FA40C675374 /* Shims.swift in Sources */,
+				48A31EFD887C9F3B603BB552 /* TouchControls.swift in Sources */,
+				E2B4B8A435A3E21F12CC1FEF /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		013C1973A04405672511D19B /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9EB33E15AFF1BA05D3D27C9D /* BigWalk.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		539908599E24651D70F26E76 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9EB33E15AFF1BA05D3D27C9D /* BigWalk.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		9F0E67646260786BD9B25685 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = xcode/BigWalk.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_BITCODE = NO;
+				ENABLE_DEBUG_DYLIB = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/build/player";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = xcode/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				OTHER_LDFLAGS = (
+					"-ObjC",
+					"$(SRCROOT)/build/player/libUnityPlayer.a",
+					"$(SRCROOT)/build/player/libiPhone-lib.a",
+					"$(SRCROOT)/build/player/baselib.a",
+					"-framework GameAssembly",
+					"-liconv",
+					"-lz",
+					"-lc++",
+					"-framework AVFoundation",
+					"-framework AudioToolbox",
+					"-framework AVKit",
+					"-framework CFNetwork",
+					"-framework CoreGraphics",
+					"-framework CoreMedia",
+					"-framework CoreMotion",
+					"-framework CoreVideo",
+					"-framework CoreText",
+					"-framework CoreLocation",
+					"-framework GameController",
+					"-framework Metal",
+					"-framework MetalKit",
+					"-framework QuartzCore",
+					"-framework Security",
+					"-framework SystemConfiguration",
+					"-framework MediaToolbox",
+					"-framework ReplayKit",
+					"-framework StoreKit",
+					"-framework UserNotifications",
+					"-framework AdSupport",
+					"-framework GameKit",
+					"-framework CoreHaptics",
+					"-framework CoreServices",
+					"-framework UniformTypeIdentifiers",
+				);
+				PRODUCT_MODULE_NAME = BigWalkShim;
+				PRODUCT_NAME = BigWalk;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = src/Bridge.h;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A35BA0FB8E202A57C19B9819 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = xcode/BigWalk.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_BITCODE = NO;
+				ENABLE_DEBUG_DYLIB = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/build/player";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = xcode/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				OTHER_LDFLAGS = (
+					"-ObjC",
+					"$(SRCROOT)/build/player/libUnityPlayer.a",
+					"$(SRCROOT)/build/player/libiPhone-lib.a",
+					"$(SRCROOT)/build/player/baselib.a",
+					"-framework GameAssembly",
+					"-liconv",
+					"-lz",
+					"-lc++",
+					"-framework AVFoundation",
+					"-framework AudioToolbox",
+					"-framework AVKit",
+					"-framework CFNetwork",
+					"-framework CoreGraphics",
+					"-framework CoreMedia",
+					"-framework CoreMotion",
+					"-framework CoreVideo",
+					"-framework CoreText",
+					"-framework CoreLocation",
+					"-framework GameController",
+					"-framework Metal",
+					"-framework MetalKit",
+					"-framework QuartzCore",
+					"-framework Security",
+					"-framework SystemConfiguration",
+					"-framework MediaToolbox",
+					"-framework ReplayKit",
+					"-framework StoreKit",
+					"-framework UserNotifications",
+					"-framework AdSupport",
+					"-framework GameKit",
+					"-framework CoreHaptics",
+					"-framework CoreServices",
+					"-framework UniformTypeIdentifiers",
+				);
+				PRODUCT_MODULE_NAME = BigWalkShim;
+				PRODUCT_NAME = BigWalk;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = src/Bridge.h;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0C98D39D5B94C0528FE1C695 /* Build configuration list for PBXProject "BigWalk" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				539908599E24651D70F26E76 /* Debug */,
+				013C1973A04405672511D19B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		6E85A0F108387667CFAE54EF /* Build configuration list for PBXNativeTarget "BigWalk" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A35BA0FB8E202A57C19B9819 /* Debug */,
+				9F0E67646260786BD9B25685 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = F413C25E0E860A0A6B81A17E /* Project object */;
+}

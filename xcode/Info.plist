@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleName</key><string>Big Walk</string>
+	<key>CFBundleDisplayName</key><string>Big Walk</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>1.6.0</string>
+	<key>CFBundleVersion</key><string>1</string>
+	<key>LSRequiresIPhoneOS</key><true/>
+	<key>LSApplicationCategoryType</key><string>public.app-category.games</string>
+	<key>GCSupportsGameMode</key><true/>
+	<key>GCSupportsControllerUserInteraction</key><true/>
+	<key>GCSupportedGameControllers</key><array><dict><key>ProfileName</key><string>ExtendedGamepad</string></dict></array>
+	<key>UILaunchScreen</key><dict/>
+	<key>UIFileSharingEnabled</key><true/>
+	<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string><string>metal</string></array>
+	<key>UIRequiresFullScreen</key><true/>
+	<key>UIStatusBarHidden</key><true/>
+	<key>UIApplicationSupportsIndirectInputEvents</key><true/>
+	<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+	<key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+	<key>UIApplicationExitsOnSuspend</key><false/>
+	<key>NSMicrophoneUsageDescription</key><string>Voice chat</string>
+	<key>NSLocalNetworkUsageDescription</key><string>LAN play</string>
+	<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
+	<key>unityCloudProjectID</key><string></string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key><true/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array><dict>
+				<key>UISceneConfigurationName</key><string>Default Configuration</string>
+				<key>UISceneDelegateClassName</key><string>UnityScene</string>
+			</dict></array>
+			<key>UIWindowSceneSessionRoleExternalDisplayNonInteractive</key>
+			<array><dict>
+				<key>UISceneConfigurationName</key><string>External Display</string>
+				<key>UISceneDelegateClassName</key><string>BWExternalDisplayScene</string>
+			</dict></array>
+		</dict>
+	</dict>
+</dict>
+</plist>

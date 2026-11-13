@@ -14,3 +14,7 @@
 
 __pycache__/
 .DS_Store
+
+# Xcode: your team and bundle ID (xcode/BigWalk.xcconfig), user state
+/xcode/Local.xcconfig
+xcuserdata/

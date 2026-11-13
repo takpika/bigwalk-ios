@@ -15,6 +15,15 @@ require_path() { for v; do require "$v"; [ -e "${!v}" ] || die "$v not found: ${
 
 GAME_DATA="$GAME_APP/Contents/Resources/Data"
 
+# fix_paths MACHO: macOS-style system framework paths (.../Versions/C/Foundation) -> iOS paths
+fix_paths() {
+  otool -L "$1" | tail -n +2 | awk '{print $1}' | while read -r lib; do
+    if [[ "$lib" =~ ^/System/Library/Frameworks/([^/]+)\.framework/Versions/[A-Z]/([^/]+)$ ]]; then
+      install_name_tool -change "$lib" "/System/Library/Frameworks/${BASH_REMATCH[1]}.framework/${BASH_REMATCH[2]}" "$1" 2>/dev/null
+    fi
+  done
+}
+
 # copy_game_data DEST: the macOS build's data in the iOS player's layout (APFS clones, no extra disk)
 copy_game_data() {
   local D="$1" f

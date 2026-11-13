@@ -1,0 +1,10 @@
+// Shared settings of the BigWalk target. Your team and bundle ID go in xcode/Local.xcconfig (git-ignored):
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   PRODUCT_BUNDLE_IDENTIFIER = com.example.bigwalk
+PRODUCT_BUNDLE_IDENTIFIER = com.example.bigwalk
+DEVELOPMENT_TEAM =
+
+// YES: leave the 3.4 GB of data files out of the app; it reads them from Documents/Data (device/push_data.py)
+BW_SLIM = NO
+
+#include? "Local.xcconfig"

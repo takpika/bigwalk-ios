@@ -55,6 +55,29 @@ cp config.example.sh config.sh     # then fill in paths, signing identity, profi
 
 ## Build and run
 
+### In Xcode (iPhone)
+
+1. Fill in `config.sh` (the game, Unity's iOS support and the iOS EOS SDK; see [Setup](#setup)).
+2. Put your team and bundle ID in `xcode/Local.xcconfig` (git-ignored):
+
+   ```
+   DEVELOPMENT_TEAM = ABCDE12345
+   PRODUCT_BUNDLE_IDENTIFIER = com.example.bigwalk
+   ```
+
+3. Open `BigWalk.xcodeproj`, pick the iPhone, and Run.
+
+- Xcode signs automatically. The entitlements ask for the increased-memory-limit capabilities, which
+  Xcode adds to the app ID.
+- The first build prepares Unity's player and the game (`tools/prepare_player.sh`, a few minutes); later
+  builds only redo what changed. Our Swift code (`src/`) builds as an ordinary app target.
+- The app carries the game's 3.4 GB of data, so the first install takes a while. With `BW_SLIM = YES` in
+  `xcode/Local.xcconfig` it leaves the large files out and reads them from Documents/Data
+  (`device/push_data.py`). Data already in Documents/Data is used in preference to the app's.
+- `project.yml` is the XcodeGen spec of the project; run `xcodegen` after changing it.
+
+### With the scripts
+
 ```sh
 # Mac
 ./build.sh && ./package_mac.sh && ./run_mac.sh
@@ -99,7 +122,8 @@ open BigWalkProfile.xcodeproj    # build once to your iPhone, then point DEVICE_
 ```
 config.example.sh      settings template (copy to config.sh)
 env.sh                 shared by the scripts: settings, data copy, icon, signing
-build.sh               patch Unity's trampoline + player, compile the shims (swiftc), retag + patch GameAssembly, link
+build.sh               compile our code (swiftc) and link it with the prepared player -> app for the package scripts
+BigWalk.xcodeproj      Xcode project (generated from project.yml by XcodeGen); settings in xcode/
 package_mac.sh         Mac: Info.plist, data, plugins, icon, signing ("Designed for iPad" wrapper)
 run_mac.sh             Mac: register with LaunchServices and launch; passes BW_* variables on
 run_sim.sh             iOS Simulator (e.g. iPhone Duo): the device app retagged to the simulator, data, launch
@@ -131,6 +155,9 @@ device/                  iPhone over pymobiledevice3: install, push_data, run, p
 tools/
   gen_registration.py    engine module / internal-call registration (run by build.sh)
   extract_icon_font.py   the game's icon font, for the touch controls
+  prepare_player.sh      Unity's trampoline (patched) + registration compiled, patched player library,
+                         GameAssembly retagged + patched, the game's data -> build/player (build.sh, Xcode)
+  xcode_embed.sh         Xcode build phase: frameworks, plugins, EOS SDK + proxy, data and icon into the app
   check_ios_imports.py   check a Mach-O's imports against the iOS SDK
   profilegen/            placeholder app for creating the iPhone provisioning profile
 ```
